@@ -25,29 +25,24 @@ DeepSeek Harness 默认只在本机监听。想从笔记本、手机或另一台
 远程访问把这件事收进一个插件：Host 负责托管 `tailcat` 进程和一条 tailnet-only 的本地门卫，客户端只需要 tailcat 地址和一行命令。同一份插件同时适用 `dsh web` 的 **web profile** 与桌面版（Electron）使用的 **desktop profile**。
 
 <p align="center">
-  <img src="docs/screenshots/01-pairing.png" alt="设置 → 远程访问：本机 Harness 与客户端设备之间的隧道状态、中继区域胶囊、默认遮罩的 tailcat 地址和按需显示的二维码" width="820">
+  <img src="docs/screenshots/05-panel.png" alt="侧栏入口打开的主页面：左侧六页通道导航、本机 Harness 与客户端设备之间的隧道线、默认遮罩的 tailcat 地址和配对命令" width="820">
 </p>
 
 ## 能带来什么
 
 - **一个地址，跨网络进入。** 不开公网端口，`tailcat` 走 DERP 中继或直连，浏览器最终访问客户端自己的 `127.0.0.1`。
 - **扫码或复制即可配对。** 地址默认遮罩为 `****`，点“显示地址”才展开；复制按钮始终复制完整值，二维码按需显示。
-- **配对页保持精简。** 只保留地址、二维码和本地地址，不再渲染客户端命令与使用步骤；命令示例见下方“使用”。
+- **额外端口映射。** “隧道与身份”页可以把更多 loopback 端口或 Unix socket 映射进隧道，每行一个 `virtual:target`；door 端口保留，重复/冲突会被拒绝。tailcat 的 `ssh`、`files`、`exec`、`exit-node`、`perf`、`all` 等服务模式故意不开放，避免把整机网络、任意命令或文件系统交给地址持有者；需要时直接用 tailcat CLI。
+- **服务端设置集中到六页。** 概览、隧道与身份、中继与地址、访问与凭据、自动化、状态与诊断；字段旁标注来源（配置文件 / 面板）和影响（重启 / 会变地址），不再把所有开关堆在一页。
 - **白名单限制谁能连。** 默认只有地址这一把钥匙；添加客户端公钥后，未授权设备在 tailcat 握手阶段就被拒绝。
-- **地址可换，进程可管。** 在 **设置 → 远程访问** 里启动、停止、重启、轮换地址，查看中继区域、最近连接、拒绝记录和错误信息。
-- **中继可自带。** 可选填 DERP map URL，用自己经常更换的中继；稳定密钥下短地址和已配对设备不受影响，留空则沿用原有 map（profile 配置或官方）。
-- **侧边栏入口可关。** 默认在侧边栏的面板列表里留一行快捷入口，点开就是同一个页面；页面里的「界面」卡片能直接关掉它，设置里的入口始终保留，刷新页面生效。
+- **地址可换，进程可管。** 在 **设置 → 远程访问** 里启动、停止、重启、轮换地址，查看中继区域、最近连接、拒绝记录和错误信息。轮换时可固定到指定区域或 DERP 主机。
+- **中继可自带，地址格式可选。** 可选填 DERP map URL，用自己经常更换的中继；稳定密钥下短地址和已配对设备不受影响，留空则沿用原有 map（profile 配置或官方）。需要客户端零配置时改用内嵌中继的完整地址。
+- **侧边栏入口可关。** 默认在侧边栏的面板列表里留一行快捷入口，点开就是同一个页面；「自动化」页的开关能直接关掉它，设置里的入口始终保留，刷新页面生效。
 - **登录仍然只有一次。** 第一次打开远程地址会走正常的 DSH 登录流程，之后浏览器沿用 HttpOnly cookie；token 不会出现在远程 URL 里。
 - **本机与远程同一页。** 页面本身通过 DSH 的 owner API 工作，在本机操作和远程操作一致。
 
 <p align="center">
-  <img src="docs/screenshots/02-security.png" alt="安全区：地址即钥匙的红色警告、客户端公钥白名单和两步确认的地址轮换" width="820">
-</p>
-
-从侧栏那一行打开时，同一个页面拿到整块画布，诊断网格在宽屏变成两列：
-
-<p align="center">
-  <img src="docs/screenshots/05-panel.png" alt="侧栏入口打开的远程访问页：状态线、配对卡片、可选的中继来源与安全区在更宽的画布上排开" width="820">
+  <img src="docs/screenshots/02-security.png" alt="访问与凭据页：设备白名单、PSK、混合握手、访问日志与两步确认的地址轮换说明" width="820">
 </p>
 
 ## 安装
@@ -83,7 +78,7 @@ dsh plugin --profile web add @ds-hu/dsh-tailcat-remote
 
      ```json
      {
-       "dependencies": { "@ds-hu/dsh-tailcat-remote": "^0.3.0" },
+       "dependencies": { "@ds-hu/dsh-tailcat-remote": "^0.4.0" },
        "dsh": {
          "profile": {
            "bundles": [
@@ -102,7 +97,7 @@ dsh plugin --profile web add @ds-hu/dsh-tailcat-remote
 3. 打开 **设置 → 远程访问**，按下面的步骤安装 tailcat、出示地址；客户端 `tailcat forward` 后即可访问。
 
 <p align="center">
-  <img src="docs/screenshots/04-desktop.png" alt="桌面版面板：标题旁的「桌面版」徽标与托盘说明，以及通过 tailcat 隧道访问时的配对卡片" width="820">
+  <img src="docs/screenshots/04-desktop.png" alt="桌面版面板：标题旁的「桌面版」徽标与托盘说明，以及通过 tailcat 隧道访问时的配对信息" width="820">
 </p>
 
 **桌面版使用须知**
@@ -140,11 +135,11 @@ dsh plugin --profile web add @ds-hu/dsh-tailcat-remote
    ```
 
 4. 在客户端浏览器打开 `http://127.0.0.1:18080/`。第一次会完成 DSH 登录，之后直接进入。
-5. 分享地址前，建议先在 **安全** 区添加至少一个客户端公钥。
+5. 分享地址前，建议先在 **访问与凭据** 页添加至少一个客户端公钥。
 
 ### 自定义 DERP map（可选）
 
-默认使用 tailcat 官方中继，留空时插件行为与之前完全一致。如果国内中继经常更换、没有稳定域名，可以在 **设置 → 远程访问 → 中继来源** 填入 DERP map URL：
+默认使用 tailcat 官方中继，留空时插件行为与之前完全一致。如果国内中继经常更换、没有稳定域名，可以在 **设置 → 远程访问 → 中继与地址** 填入 DERP map URL：
 
 - **地址稳定优先**：保存只重启隧道读取新 map（若隧道在运行），不会重新生成 tailcat 密钥；稳定密钥模式下已配对设备继续使用原地址。
 - **map 必须包含当前密钥的中继区域**（诊断区的“中继区域”）。例如当前是 `304`，map 里就要有 RegionID `304`；区域不匹配时 tailcat 无法建立隧道，插件会恢复上一个 map。

@@ -35,6 +35,7 @@ test('the defaults keep the sidebar shortcut on and the DERP map unset', () => {
 
     assert.equal(store.snapshot().sidebarEntry, true, 'a profile with no preferences file still gets the fast path');
     assert.equal(store.snapshot().derpMapUrl, '', 'no panel override means the config or tailcat default applies');
+    assert.deepEqual(store.snapshot().settings, {}, 'untouched tailcat settings keep following the profile config');
     assert.equal(store.snapshot().file, path.join(dir, 'preferences.json'));
     assert.deepEqual(store.snapshot().warnings, []);
   });
@@ -48,7 +49,7 @@ test('turning the switch off survives a reload', () => {
     assert.equal(reopened.snapshot().sidebarEntry, false);
 
     const document = JSON.parse(fs.readFileSync(reopened.file, 'utf8'));
-    assert.equal(document.version, 1);
+    assert.equal(document.version, 2);
     assert.equal(document.sidebarEntry, false);
     assert.equal(typeof document.updatedAt, 'string');
   });
@@ -157,5 +158,44 @@ test('the file lands private instead of world readable', () => {
     if (process.platform !== 'win32') {
       assert.equal(fs.statSync(store.file).mode & 0o777, 0o600);
     }
+  });
+});
+
+test('tailcat settings persist as overrides and can be reset to the config', () => {
+  withTempDir((dir) => {
+    const store = createPreferenceStore({ dir });
+    store.setSettings({ addressMode: 'ephemeral', fullAddress: true, extraTargets: ['8080:localhost:8080'] });
+
+    const reopened = createPreferenceStore({ dir });
+    assert.equal(reopened.snapshot().settings.addressMode, 'ephemeral');
+    assert.equal(reopened.snapshot().settings.fullAddress, true);
+    assert.deepEqual(reopened.snapshot().settings.extraTargets, ['8080:localhost:8080']);
+
+    reopened.setSettings({ addressMode: null });
+    assert.equal('addressMode' in reopened.snapshot().settings, false, 'null removes the override');
+  });
+});
+
+test('an invalid persisted setting is dropped with a warning', () => {
+  withTempDir((dir) => {
+    writeDocument(dir, { sidebarEntry: true, settings: { addressMode: 'rotating', hybrid: 'yes' } });
+
+    const warnings = [];
+    const store = createPreferenceStore({ dir, logger: { warn: (...args) => warnings.push(args.join(' ')) } });
+
+    assert.deepEqual(store.snapshot().settings, {});
+    assert.match(store.snapshot().warnings.join(' '), /invalid addressMode/);
+    assert.match(store.snapshot().warnings.join(' '), /invalid hybrid/);
+    assert.equal(warnings.length, 1);
+  });
+});
+
+test('the settings writer rejects an unknown key or an impossible allow-list', () => {
+  withTempDir((dir) => {
+    const store = createPreferenceStore({ dir });
+
+    assert.throws(() => store.setSettings({ typo: true }), /Unknown setting/);
+    assert.throws(() => store.setSettings({ extraTargets: [{ virtual: 0, target: 'x' }] }), /tunnel port/);
+    assert.deepEqual(store.snapshot().settings, {});
   });
 });

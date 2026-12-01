@@ -14,7 +14,9 @@ export const LABELS = {
   settings: '设置',
   accountMenu: '账号菜单',
   nav: '远程访问',
-  section: '状态与诊断',
+  section: '诊断',
+  overview: '概览',
+  diagLogs: '显示最近日志',
   pairing: '配对这台 Harness',
   showAddress: '显示地址',
   hideAddress: '隐藏地址',
@@ -205,13 +207,20 @@ export async function openSidebarPage(page) {
  * @param page - Playwright page already showing the remote-access section.
  */
 export async function openDiagnostics(page) {
-  const block = settingsDialog(page).locator('details.tcr-disclosure').filter({ hasText: LABELS.section }).first();
+  const tab = settingsDialog(page).getByRole('tab', { name: LABELS.section, exact: true }).first();
+  if ((await tab.count()) > 0) await tab.click();
+  const block = settingsDialog(page).locator('details.tcr-disclosure').filter({ hasText: LABELS.diagLogs }).first();
   await block.locator('summary').click();
-  await block.locator('.tcr-grid').first().waitFor({ timeout: 10_000 });
+  await block.locator('.tcr-disclosure-body').first().waitFor({ timeout: 10_000 });
 }
 
 /** Assert the address starts masked, reveals on demand, and hides again. */
 export async function assertMaskedAddress(page) {
+  if ((await settingsDialog(page).locator('.tcr-address').count()) === 0) {
+    const overview = settingsDialog(page).getByRole('tab', { name: LABELS.overview, exact: true }).first();
+    if ((await overview.count()) > 0) await overview.click();
+    await page.waitForTimeout(300);
+  }
   const address = settingsDialog(page).locator('.tcr-address').first();
   await address.waitFor({ timeout: 10_000 });
   if ((await address.innerText()).trim() !== '****') {

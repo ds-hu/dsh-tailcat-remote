@@ -7,7 +7,10 @@
 # (`settings.section`, id `tailcat-remote`) and the main-area page that the
 # optional sidebar shortcut selects. Whether the shortcut row is shown is a
 # panel preference (`$DSH_HOME/tailcat-remote/preferences.json`, on by
-# default), switched from the page itself; the section is always there.
+# default), switched from the Automation page; the section is always there.
+# Most tailcat server settings can also be overridden per installation from
+# that page; the overrides live in the same preferences file and never rewrite
+# this row or the tailcat private key.
 #
 # The plugin owns its runtime data in $DSH_HOME/tailcat-remote/ (the device
 # allow-list) and the tailcat private key under the platform user-config
@@ -35,6 +38,13 @@
 #           keyName: dsh-tailcat         # saved tailcat key name (or path)
 #           addressMode: stable          # stable | ephemeral
 #           derpMapUrl: ''               # default map; the panel can override it
+#           regionMode: auto             # auto | explicit | hosts
+#           regionValue: ''              # ID/code/name or comma-separated DERP hosts
+#           psk: true                    # keep the WireGuard pre-shared key
+#           hybrid: false                # experimental hybrid handshake (needs psk)
+#           fullAddress: false           # embed DERP nodes in the address
+#           verbose: false               # tailcat --verbose
+#           extraTargets: []             # extra virtual:target serve mappings
 #           autoStart: true
 #           logAccess: true
 #           restartEnabled: true

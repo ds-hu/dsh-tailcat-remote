@@ -3,15 +3,16 @@ import path from 'node:path';
 import { dataDir } from './paths.js';
 import { RemoteAccessError } from './errors.js';
 import { normalizeDerpMapUrl } from './relay.js';
+import { mergeSettings, normalizeSettingsPatch } from './settings.js';
 
-const PREFERENCE_VERSION = 1;
+const PREFERENCE_VERSION = 2;
 
 /**
  * Panel preferences: the small choices the page itself owns, as opposed to the
  * deployment settings that live in the Host config. `sidebarEntry` controls
  * the optional shortcut row; `derpMapUrl` is an optional override of the
- * profile's DERP map URL. Both are panel-owned, so they survive a Host restart
- * without touching the profile config.
+ * profile's DERP map URL; `settings` holds only the tailcat settings the owner
+ * changed from the panel, so untouched fields keep following the profile.
  *
  * The document is deliberately tiny and forward-compatible: unknown keys are
  * preserved when the file is written, and a malformed file falls back to the
@@ -22,7 +23,7 @@ export function createPreferenceStore(options = {}) {
   const dir = options.dir ?? dataDir();
   const file = path.join(dir, 'preferences.json');
   const logger = options.logger;
-  /** @type {{ sidebarEntry: boolean, derpMapUrl: string }} */
+  /** @type {{ sidebarEntry: boolean, derpMapUrl: string, settings: Record<string, unknown> }} */
   let value = defaults();
   /** @type {Record<string, unknown>} */
   let unknown = {};
@@ -32,9 +33,9 @@ export function createPreferenceStore(options = {}) {
 
   load();
 
-  /** @returns {{ sidebarEntry: boolean, derpMapUrl: string }} the documented defaults. */
+  /** @returns {{ sidebarEntry: boolean, derpMapUrl: string, settings: Record<string, unknown> }} the documented defaults. */
   function defaults() {
-    return { sidebarEntry: true, derpMapUrl: '' };
+    return { sidebarEntry: true, derpMapUrl: '', settings: {} };
   }
 
   /** Read the durable document, tolerating absence and dropping invalid rows. */
@@ -64,7 +65,7 @@ export function createPreferenceStore(options = {}) {
       logger?.warn(`tailcat-remote: ${warnings.at(-1)}`);
       return;
     }
-    const { version: _version, updatedAt: _updatedAt, sidebarEntry, derpMapUrl, ...rest } = document;
+    const { version: _version, updatedAt: _updatedAt, sidebarEntry, derpMapUrl, settings, ...rest } = document;
     if (typeof sidebarEntry === 'boolean') value.sidebarEntry = sidebarEntry;
     else if (sidebarEntry !== undefined) warnings.push('Ignored a non-boolean sidebarEntry preference.');
     if (typeof derpMapUrl === 'string') {
@@ -75,6 +76,21 @@ export function createPreferenceStore(options = {}) {
       }
     } else if (derpMapUrl !== undefined) {
       warnings.push('Ignored a non-string derpMapUrl preference.');
+    }
+    if (settings !== undefined) {
+      if (settings !== null && typeof settings === 'object' && !Array.isArray(settings)) {
+        for (const [key, raw] of Object.entries(settings)) {
+          try {
+            const normalized = normalizeSettingsPatch({ [key]: raw });
+            if (normalized[key] === null) continue;
+            value.settings[key] = normalized[key];
+          } catch (error) {
+            warnings.push(`Ignored an invalid ${key} setting: ${messageOf(error)}`);
+          }
+        }
+      } else {
+        warnings.push('Ignored an invalid settings preference; using no overrides.');
+      }
     }
     unknown = rest;
     updatedAt = typeof document.updatedAt === 'string' ? document.updatedAt : null;
@@ -112,7 +128,20 @@ export function createPreferenceStore(options = {}) {
   }
 
   /**
-   * @param {{ sidebarEntry: boolean, derpMapUrl: string }} next - complete preference value.
+   * Persist a validated settings patch. A null value deletes the override, so
+   * that field starts following the profile config again.
+   * @param {unknown} patch - panel settings patch.
+   * @returns {ReturnType<typeof snapshot>} the persisted preferences.
+   */
+  function setSettings(patch) {
+    const normalized = normalizeSettingsPatch(patch);
+    const next = mergeSettings(value.settings, normalized);
+    if (same(next, value.settings)) return snapshot();
+    return persist({ ...value, settings: next });
+  }
+
+  /**
+   * @param {{ sidebarEntry: boolean, derpMapUrl: string, settings: Record<string, unknown> }} next - complete preference value.
    * @returns {ReturnType<typeof snapshot>} the persisted preferences.
    */
   function persist(next) {
@@ -137,19 +166,24 @@ export function createPreferenceStore(options = {}) {
     return snapshot();
   }
 
-  /** @returns {{ sidebarEntry: boolean, derpMapUrl: string, file: string, updatedAt: string | null, warnings: string[] }} */
+  /** @returns {{ sidebarEntry: boolean, derpMapUrl: string, settings: Record<string, unknown>, file: string, updatedAt: string | null, warnings: string[] }} */
   function snapshot() {
     return {
       ...value,
+      settings: { ...value.settings },
       file,
       updatedAt,
       warnings: [...warnings],
     };
   }
 
-  return { file, setSidebarEntry, setDerpMapUrl, reload: load, snapshot };
+  return { file, setSidebarEntry, setDerpMapUrl, setSettings, reload: load, snapshot };
 }
 
 function messageOf(error) {
   return error instanceof Error ? error.message : String(error);
+}
+
+function same(a, b) {
+  return JSON.stringify(a) === JSON.stringify(b);
 }

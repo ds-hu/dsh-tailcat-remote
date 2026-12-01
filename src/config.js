@@ -1,4 +1,5 @@
 import z from '@deepseek-ai/schemastery';
+import { normalizeServeTargets } from './serve.js';
 
 /** Virtual port tailcat exposes to clients. */
 export const DEFAULT_PORT = 13080;
@@ -49,6 +50,41 @@ export const Config = z.object({
     .description(
       'Default custom DERP map URL. Empty uses the tailcat default. The Remote Access panel can override this per installation; the panel falls back to this value when its field is empty.',
     ),
+  regionMode: z
+    .union([z.const('auto'), z.const('explicit'), z.const('hosts')])
+    .default('auto')
+    .description(
+      'How a stable saved key chooses its relay region when it is generated or rotated: auto bakes in the nearest region now, explicit uses regionValue as an ID/code/name, hosts uses regionValue as comma-separated DERP hostnames. The panel can override this.',
+    ),
+  regionValue: z
+    .string()
+    .default('')
+    .description('Region ID/code/name when regionMode is explicit, or comma-separated DERP hostnames when regionMode is hosts.'),
+  psk: z
+    .boolean()
+    .default(true)
+    .description(
+      'Include the WireGuard pre-shared key in the tailcat address. Turning it off makes the address shorter but weakens security and is only for tailcat clients 0.5.0 and older. The panel can override this.',
+    ),
+  hybrid: z
+    .boolean()
+    .default(false)
+    .description(
+      'Use the experimental hybrid post-quantum handshake. Requires the pre-shared key and a client that supports it; changing it changes the address. The panel can override this.',
+    ),
+  fullAddress: z
+    .boolean()
+    .default(false)
+    .description(
+      'Print a long address with the DERP nodes embedded, so clients do not need a DERP map. The default short address is stable and smaller; the panel can override this.',
+    ),
+  verbose: z.boolean().default(false).description('Run tailcat with --verbose for diagnostic logs. The panel can override this.'),
+  extraTargets: z
+    .array(z.string())
+    .default([])
+    .description(
+      'Additional local endpoints to expose through the tunnel, as canonical virtual:target mappings (for example 8080:localhost:8080 or 8022:unix:/run/app.sock). The Harness door keeps its own port. The panel can override this.',
+    ),
   autoStart: z.boolean().default(true).description('Start the tunnel when the Host plugin activates.'),
   logAccess: z
     .boolean()
@@ -91,6 +127,13 @@ export function resolveConfig(input) {
     keyName: nonEmpty(value.keyName) ?? 'dsh-tailcat',
     addressMode: value.addressMode === 'ephemeral' ? 'ephemeral' : 'stable',
     derpMapUrl: nonEmpty(value.derpMapUrl) ?? '',
+    regionMode: ['auto', 'explicit', 'hosts'].includes(value.regionMode) ? value.regionMode : 'auto',
+    regionValue: nonEmpty(value.regionValue) ?? '',
+    psk: value.psk !== false,
+    hybrid: value.hybrid === true,
+    fullAddress: value.fullAddress === true,
+    verbose: value.verbose === true,
+    extraTargets: serveTargets(value.extraTargets, port),
     autoStart: value.autoStart !== false,
     logAccess: value.logAccess !== false,
     restartEnabled: value.restartEnabled !== false,
@@ -98,6 +141,20 @@ export function resolveConfig(input) {
     restartBaseDelayMs,
     restartMaxDelayMs: Math.max(restartBaseDelayMs, restartMaxDelayMs),
   };
+}
+
+/**
+ * @param {unknown} value - candidate list.
+ * @param {number} doorPort - reserved virtual Harness port.
+ * @returns {string[]} canonical mappings, dropping invalid rows.
+ */
+function serveTargets(value, doorPort) {
+  if (!Array.isArray(value)) return [];
+  try {
+    return normalizeServeTargets(value, doorPort);
+  } catch {
+    return [];
+  }
 }
 
 /**

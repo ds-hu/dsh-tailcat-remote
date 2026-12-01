@@ -49,7 +49,10 @@ export function registerControl(ctx, remote) {
             result = await remote.restartTunnel();
             break;
           case 'rotate':
-            result = await remote.rotateAddress();
+            result = await remote.rotateAddress(body.region);
+            break;
+          case 'settings':
+            result = await remote.saveSettings(body.settings);
             break;
           case 'devices':
             result = await remote.saveDevices(body.allow);

@@ -104,30 +104,36 @@ export function parseDurationMs(value) {
 
 /**
  * Build the argv for `tailcat serve`. Root flags (`--json`, `--derpmap-url`,
- * `--key`) precede the subcommand; serve flags follow it.
- * @param {object} input - resolved config plus allow-list.
+ * `--key`, `--verbose`) precede the subcommand; serve flags follow it.
+ * @param {object} input - effective settings plus allow-list and door facts.
  * @returns {string[]} argv with the executable first.
  */
 export function buildServeArgs(input) {
-  const argv = [input.binaryPath, '--json'];
+  const argv = [input.binaryPath];
+  if (input.verbose) argv.push('--verbose');
+  argv.push('--json');
   if (input.derpMapUrl) argv.push(`--derpmap-url=${input.derpMapUrl}`);
   argv.push(`--key=${input.addressMode === 'ephemeral' ? 'new' : input.keyName}`);
   argv.push('serve');
   if (input.logAccess) argv.push('--log');
+  if (input.fullAddress) argv.push('--full-address');
+  if (input.psk === false) argv.push('--psk=false');
+  if (input.hybrid) argv.push('--hybrid');
   const allow = Array.isArray(input.allow) ? input.allow.filter((key) => typeof key === 'string' && key !== '') : [];
   if (allow.length > 0) argv.push(`--allow=${allow.join(',')}`);
+  const extra = Array.isArray(input.extraTargets) ? input.extraTargets.filter((target) => typeof target === 'string' && target !== '') : [];
   if (input.listen === 'tcp') {
-    argv.push(`${input.port}:127.0.0.1:${input.port}`);
+    argv.push([`${input.port}:127.0.0.1:${input.port}`, ...extra].join(','));
   } else {
     if (!input.socketPath) throw new Error('buildServeArgs: socketPath is required in socket mode');
-    argv.push(`${input.port}:${input.socketPath}`);
+    argv.push([`${input.port}:${input.socketPath}`, ...extra].join(','));
   }
   return argv;
 }
 
 /**
  * Build the argv for one-shot `tailcat genkey`.
- * @param {{ binaryPath: string, keyName: string, derpMapUrl?: string, force?: boolean }} input - key facts.
+ * @param {{ binaryPath: string, keyName: string, derpMapUrl?: string, force?: boolean, regionMode?: 'auto' | 'explicit' | 'hosts', regionValue?: string, psk?: boolean }} input - key facts.
  * @returns {string[]} argv with the executable first.
  */
 export function buildGenkeyArgs(input) {
@@ -135,7 +141,14 @@ export function buildGenkeyArgs(input) {
   if (input.derpMapUrl) argv.push(`--derpmap-url=${input.derpMapUrl}`);
   argv.push('genkey');
   if (input.force) argv.push('--force');
-  argv.push(`--key=${input.keyName}`, '--fixed-region');
+  argv.push(`--key=${input.keyName}`);
+  if (input.regionMode === 'explicit' || input.regionMode === 'hosts') {
+    if (!input.regionValue) throw new Error('buildGenkeyArgs: regionValue is required for an explicit region');
+    argv.push(`--region=${input.regionValue}`);
+  } else {
+    argv.push('--fixed-region');
+  }
+  if (input.psk === false) argv.push('--psk=false');
   return argv;
 }
 

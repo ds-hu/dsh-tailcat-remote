@@ -25,29 +25,24 @@ DeepSeek Harness listens on the local machine by default. Opening the same GUI f
 Remote Access folds that into one plugin. The Host supervises a `tailcat` process and a tailnet-only local door. The client needs a tailcat address and one command. The same package serves the **web profile** of `dsh web` and the **desktop profile** of the Electron application.
 
 <p align="center">
-  <img src="docs/screenshots/01-pairing.png" alt="Settings → Remote Access: the tunnel status between this Harness and the client device, relay-region chips, the masked tailcat address, and the opt-in QR code" width="820">
+  <img src="docs/screenshots/05-panel.png" alt="The main page opened from its sidebar row: six channel tabs on the left, the tunnel between this Harness and the client device, the masked tailcat address, and the pairing command" width="820">
 </p>
 
 ## What you get
 
 - **One address across networks.** No public port. tailcat uses a DERP relay or a direct path, and the browser finally talks to the client's own `127.0.0.1`.
 - **Scan or copy to pair.** The address is masked as `****` until you choose **Show address**; Copy always copies the full value, and the QR code is opt-in.
-- **The pairing page stays compact.** It shows the address, QR code, and local URL only; the client command and step list are no longer rendered. See **Use** below for the command example.
+- **Server settings are grouped into six pages.** Overview, Tunnel & identity, Relay & address, Access & credentials, Automation, and Status & diagnostics. Each field says whether the profile config or the panel supplied it and whether it needs a restart or may change the address.
+- **Extra port mappings.** The **Tunnel & identity** page maps more loopback ports or Unix sockets into the tunnel, one `virtual:target` per row. The Harness door port stays reserved and duplicate or conflicting ports are rejected. tailcat's `ssh`, `files`, `exec`, `exit-node`, `perf`, and `all` service modes are intentionally not exposed: they would hand the whole network, arbitrary commands, or the filesystem to anyone holding the address. Use the tailcat CLI directly for those.
 - **A key allow-list.** The address is the only credential by default. Add client public keys and unauthorized devices are refused during the tailcat handshake.
 - **Rotate the address, manage the process.** Start, stop, restart, and rotate in **Settings → Remote Access**; inspect the relay region, recent connections, refusals, and errors.
 - **Bring your own relays.** Set an optional DERP map URL when your relays change often; under the stable key the short address and paired devices stay put; leaving it empty keeps the existing map (profile config or the official map).
-- **The sidebar row is optional.** A shortcut row sits in the sidebar panel list by default and opens the same page. The page's **Interface** card switches it off; the Settings entry always stays, and a reload applies the change.
+- **The sidebar row is optional.** A shortcut row sits in the sidebar panel list by default and opens the same page. The **Automation** page switches it off; the Settings entry always stays, and a reload applies the change.
 - **Log in once.** The first remote visit runs the normal DSH login flow and then keeps an HttpOnly cookie. The token never appears in the remote URL.
 - **The same page locally and remotely.** The panel works through DSH's owner API, so both views behave alike.
 
 <p align="center">
-  <img src="docs/screenshots/02-security.png" alt="Security section: the red address-is-the-key warning, client public-key allow-list, and two-step address rotation" width="820">
-</p>
-
-Opened from its sidebar row, the same page gets the whole canvas and the diagnostics grid widens to two columns:
-
-<p align="center">
-  <img src="docs/screenshots/05-panel.png" alt="The page opened from its sidebar row: the status wire, pairing card, optional relay source, and security section laid out on the wider canvas" width="820">
+  <img src="docs/screenshots/02-security.png" alt="Access & credentials page: the device allow-list, PSK, hybrid handshake, access log, and two-step rotation caveat" width="820">
 </p>
 
 ## Install
@@ -83,7 +78,7 @@ The desktop application runs a profile named `desktop` (`$DSH_HOME/profiles/desk
 
      ```json
      {
-       "dependencies": { "@ds-hu/dsh-tailcat-remote": "^0.3.0" },
+       "dependencies": { "@ds-hu/dsh-tailcat-remote": "^0.4.0" },
        "dsh": {
          "profile": {
            "bundles": [
@@ -102,7 +97,7 @@ The desktop application runs a profile named `desktop` (`$DSH_HOME/profiles/desk
 3. Open **Settings → Remote Access**, install tailcat and show the address as below, then run `tailcat forward` on the client.
 
 <p align="center">
-  <img src="docs/screenshots/04-desktop.png" alt="The panel on the desktop profile: the Desktop badge and tray note beside the title, with the pairing card served over the tailcat tunnel" width="820">
+  <img src="docs/screenshots/04-desktop.png" alt="The panel on the desktop profile: the Desktop badge and tray note beside the title, with pairing served over the tailcat tunnel" width="820">
 </p>
 
 **Desktop notes**
@@ -144,7 +139,7 @@ The managed install only runs after you click the button: there is no background
 
 ### Custom DERP map (optional)
 
-Tailcat's official relays are the default; leaving this empty keeps the plugin's behavior exactly as before. If your domestic relays change often and do not have stable hostnames, set a DERP map URL in **Settings → Remote Access → Relay source**:
+Tailcat's official relays are the default; leaving this empty keeps the plugin's behavior exactly as before. If your domestic relays change often and do not have stable hostnames, set a DERP map URL in **Settings → Remote Access → Relay & address**:
 
 - **The address stays stable.** Saving restarts the tunnel to read the map (when it is running), but never regenerates the tailcat key; with the stable key, paired devices keep the same address.
 - **The map must contain the saved key's relay region** (the "Relay region" in diagnostics). If the current region is `304`, the map must define `304`; on a mismatch tailcat cannot establish the tunnel and the plugin restores the previous map.
