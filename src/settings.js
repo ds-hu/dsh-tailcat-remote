@@ -68,9 +68,8 @@ export function effectiveSettings(config, overrides = {}) {
 }
 
 /**
- * Which layer supplied each effective value. The panel shows “配置文件” on
- * fields it has not overridden yet, so a deployment policy is not mistaken for
- * a default.
+ * Which layer supplied each effective value. The panel marks only `panel`
+ * fields, so an unmarked field keeps following the profile config.
  * @param {ReturnType<import('./config.js').resolveConfig>} config - resolved profile config.
  * @param {Record<string, unknown>} [overrides] - panel settings.
  * @returns {Record<string, 'panel' | 'config'>} origins.
@@ -141,7 +140,7 @@ export function validateEffectiveSettings(settings, doorPort, webPort) {
     throw new RemoteAccessError('invalid-settings', 'The restart base delay cannot be larger than the maximum delay.', 400);
   }
   normalizeServeTargets(settings.extraTargets, doorPort);
-  if (Number.isInteger(webPort)) assertExtraTargetsDoNotBypassDoor(settings.extraTargets, webPort);
+  if (Number.isInteger(webPort)) assertExtraTargetsDoNotBypassDoor(settings.extraTargets, webPort, doorPort);
 }
 
 /**
@@ -150,9 +149,10 @@ export function validateEffectiveSettings(settings, doorPort, webPort) {
  * aliases are rejected because all of them reach the same listener.
  * @param {string[]} targets - canonical mappings.
  * @param {number} webPort - the Host Web listener port.
+ * @param {number} doorPort - the Harness virtual port.
  * @throws {RemoteAccessError} when a mapping targets the raw Web listener.
  */
-function assertExtraTargetsDoNotBypassDoor(targets, webPort) {
+function assertExtraTargetsDoNotBypassDoor(targets, webPort, doorPort) {
   const loopback = new Set(['localhost', '127.0.0.1', '[::1]', '[::]', '0.0.0.0']);
   for (const mapping of targets) {
     const target = mapping.slice(mapping.indexOf(':') + 1);
@@ -163,7 +163,7 @@ function assertExtraTargetsDoNotBypassDoor(targets, webPort) {
     if (port === webPort && loopback.has(host)) {
       throw new RemoteAccessError(
         'invalid-settings',
-        'An extra port cannot target the DSH Web listener; use the Harness door (port 13080) instead.',
+        `An extra port cannot target the DSH Web listener; use the Harness door (port ${doorPort}) instead.`,
         400,
       );
     }

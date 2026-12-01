@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { chromium } from 'playwright';
-import { assertMaskedAddress, enterRemotePage, LABELS, openSidebarPage, settingsDialog } from './page.mjs';
+import { assertMaskedAddress, enterRemotePage, openSidebarPage, settingsDialog } from './page.mjs';
 
 const url = process.env.DSH_URL;
 if (!url) throw new Error('DSH_URL is required');
@@ -33,39 +33,18 @@ try {
   }
   await page.locator('.tcr-console').first().waitFor({ timeout: 10_000 });
 
-  await page.waitForTimeout(2_000);
-  await settingsDialog(page).screenshot({ path: path.join(outDir, '01-pairing.png') });
-
-  const qrToggle = page.getByRole('button', { name: LABELS.showQr, exact: true }).first();
-  if ((await qrToggle.count()) > 0) {
-    if (!(await qrToggle.evaluate((node) => node.classList.contains('tcr-btn-primary')))) {
-      throw new Error('QR toggle should be prominent while the QR code is hidden');
-    }
-    await qrToggle.click();
-    await page.locator('.tcr-qr-wrap').first().waitFor({ timeout: 10_000 });
-    await page.waitForTimeout(500);
-  }
+  await page.waitForTimeout(1_000);
 } catch (error) {
   await page.screenshot({ path: path.join(outDir, 'debug.png') });
   console.error(await page.locator('body').innerText());
   throw error;
 }
 
-await page.getByRole('tab', { name: '安全', exact: true }).click();
+await settingsDialog(page).getByRole('tab', { name: '安全', exact: true }).click();
 const security = settingsDialog(page).locator('.tcr-pagebody').first();
 await security.waitFor({ timeout: 10_000 });
 await page.waitForTimeout(500);
 await settingsDialog(page).screenshot({ path: path.join(outDir, '02-security.png') });
-
-await page.getByRole('tab', { name: '隧道', exact: true }).click();
-await settingsDialog(page).locator('.tcr-pagebody').first().waitFor({ timeout: 10_000 });
-await page.waitForTimeout(400);
-await settingsDialog(page).screenshot({ path: path.join(outDir, '06-tunnel.png') });
-
-await page.getByRole('tab', { name: '中继', exact: true }).click();
-await settingsDialog(page).locator('.tcr-pagebody').first().waitFor({ timeout: 10_000 });
-await page.waitForTimeout(400);
-await settingsDialog(page).screenshot({ path: path.join(outDir, '07-relay.png') });
 
 // The optional sidebar row opens the same section as a main-area page; capture
 // that wider layout so the shortcut is documented by the screenshots too. The

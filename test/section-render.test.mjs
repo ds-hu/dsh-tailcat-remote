@@ -291,7 +291,7 @@ test('the overview renders the console, wire and pairing without a card stack', 
   assert.equal(view.text.includes('在侧边栏显示入口'), false, 'the sidebar switch lives on the automation page, not here');
   assert.equal(view.classNames.some((name) => name.includes('tcr-qr-wrap')), false, 'the QR code stays opt-in');
   assert.equal(view.classNames.includes('tcr-page'), false, 'the section itself owns no page frame');
-  assert.equal(view.classNames.some((name) => name.includes('tcr-card')).valueOf(), true, 'pairing still sits on a card');
+  assert.equal(view.classNames.some((name) => name.includes('tcr-card')), true, 'pairing still sits on a card');
 });
 
 test('the tunnel page exposes key mode, key name, port and extra mappings', async () => {

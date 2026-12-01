@@ -25,7 +25,7 @@ DeepSeek Harness listens on the local machine by default. Opening the same GUI f
 Remote Access folds that into one plugin. The Host supervises a `tailcat` process and a tailnet-only local door. The client needs a tailcat address and one command. The same package serves the **web profile** of `dsh web` and the **desktop profile** of the Electron application.
 
 <p align="center">
-  <img src="docs/screenshots/01-pairing.png" alt="Settings → Remote Access: six channel tabs, the tunnel between this Harness and the client device, relay-region chips, the masked tailcat address, and the opt-in QR code" width="820">
+  <img src="docs/screenshots/05-panel.png" alt="The main page opened from its sidebar row: six channel tabs on the left, the tunnel between this Harness and the client device, the masked tailcat address, and the pairing command" width="820">
 </p>
 
 ## What you get
@@ -43,12 +43,6 @@ Remote Access folds that into one plugin. The Host supervises a `tailcat` proces
 
 <p align="center">
   <img src="docs/screenshots/02-security.png" alt="Access & credentials page: the device allow-list, PSK, hybrid handshake, access log, and two-step rotation caveat" width="820">
-</p>
-
-Opened from its sidebar row, the same page gets the whole canvas and the diagnostics grid widens to two columns:
-
-<p align="center">
-  <img src="docs/screenshots/05-panel.png" alt="The page opened from its sidebar row: channel navigation, the status wire, pairing and settings sheets on the wider canvas" width="820">
 </p>
 
 ## Install

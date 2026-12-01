@@ -211,7 +211,7 @@ export async function openDiagnostics(page) {
   if ((await tab.count()) > 0) await tab.click();
   const block = settingsDialog(page).locator('details.tcr-disclosure').filter({ hasText: LABELS.diagLogs }).first();
   await block.locator('summary').click();
-  await block.locator('.tcr-sheet').first().waitFor({ timeout: 10_000 });
+  await block.locator('.tcr-disclosure-body').first().waitFor({ timeout: 10_000 });
 }
 
 /** Assert the address starts masked, reveals on demand, and hides again. */
