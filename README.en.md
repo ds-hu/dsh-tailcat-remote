@@ -25,14 +25,14 @@ DeepSeek Harness listens on the local machine by default. Opening the same GUI f
 Remote Access folds that into one plugin. The Host supervises a `tailcat` process and a tailnet-only local door. The client needs a tailcat address and one command. The same package serves the **web profile** of `dsh web` and the **desktop profile** of the Electron application.
 
 <p align="center">
-  <img src="docs/screenshots/01-pairing.png" alt="Settings → Remote Access: the tunnel status between this Harness and the client device, relay-region chips, the masked tailcat address, and the opt-in QR code" width="820">
+  <img src="docs/screenshots/01-pairing.png" alt="Settings → Remote Access: the status strip, six channel tabs, the tunnel between this Harness and the client device, relay-region chips, the masked tailcat address, and the opt-in QR code" width="820">
 </p>
 
 ## What you get
 
 - **One address across networks.** No public port. tailcat uses a DERP relay or a direct path, and the browser finally talks to the client's own `127.0.0.1`.
 - **Scan or copy to pair.** The address is masked as `****` until you choose **Show address**; Copy always copies the full value, and the QR code is opt-in.
-- **The pairing page stays compact.** It shows the address, QR code, and local URL only; the client command and step list are no longer rendered. See **Use** below for the command example.
+- **Server settings are grouped into six pages.** Overview, Tunnel & identity, Relay & address, Access & credentials, Automation, and Status & diagnostics. Each field says whether the profile config or the panel supplied it and whether it needs a restart or may change the address.
 - **A key allow-list.** The address is the only credential by default. Add client public keys and unauthorized devices are refused during the tailcat handshake.
 - **Rotate the address, manage the process.** Start, stop, restart, and rotate in **Settings → Remote Access**; inspect the relay region, recent connections, refusals, and errors.
 - **Bring your own relays.** Set an optional DERP map URL when your relays change often; under the stable key the short address and paired devices stay put; leaving it empty keeps the existing map (profile config or the official map).
@@ -47,7 +47,7 @@ Remote Access folds that into one plugin. The Host supervises a `tailcat` proces
 Opened from its sidebar row, the same page gets the whole canvas and the diagnostics grid widens to two columns:
 
 <p align="center">
-  <img src="docs/screenshots/05-panel.png" alt="The page opened from its sidebar row: the status wire, pairing card, optional relay source, and security section laid out on the wider canvas" width="820">
+  <img src="docs/screenshots/05-panel.png" alt="The page opened from its sidebar row: channel navigation, the status wire, pairing and settings sheets on the wider canvas" width="820">
 </p>
 
 ## Install
@@ -83,7 +83,7 @@ The desktop application runs a profile named `desktop` (`$DSH_HOME/profiles/desk
 
      ```json
      {
-       "dependencies": { "@ds-hu/dsh-tailcat-remote": "^0.3.0" },
+       "dependencies": { "@ds-hu/dsh-tailcat-remote": "^0.4.0" },
        "dsh": {
          "profile": {
            "bundles": [
@@ -102,7 +102,7 @@ The desktop application runs a profile named `desktop` (`$DSH_HOME/profiles/desk
 3. Open **Settings → Remote Access**, install tailcat and show the address as below, then run `tailcat forward` on the client.
 
 <p align="center">
-  <img src="docs/screenshots/04-desktop.png" alt="The panel on the desktop profile: the Desktop badge and tray note beside the title, with the pairing card served over the tailcat tunnel" width="820">
+  <img src="docs/screenshots/04-desktop.png" alt="The panel on the desktop profile: the Desktop badge and tray note beside the title, with pairing served over the tailcat tunnel" width="820">
 </p>
 
 **Desktop notes**
@@ -144,7 +144,7 @@ The managed install only runs after you click the button: there is no background
 
 ### Custom DERP map (optional)
 
-Tailcat's official relays are the default; leaving this empty keeps the plugin's behavior exactly as before. If your domestic relays change often and do not have stable hostnames, set a DERP map URL in **Settings → Remote Access → Relay source**:
+Tailcat's official relays are the default; leaving this empty keeps the plugin's behavior exactly as before. If your domestic relays change often and do not have stable hostnames, set a DERP map URL in **Settings → Remote Access → Relay & address**:
 
 - **The address stays stable.** Saving restarts the tunnel to read the map (when it is running), but never regenerates the tailcat key; with the stable key, paired devices keep the same address.
 - **The map must contain the saved key's relay region** (the "Relay region" in diagnostics). If the current region is `304`, the map must define `304`; on a mismatch tailcat cannot establish the tunnel and the plugin restores the previous map.

@@ -15,7 +15,7 @@
 ```json
 {
   "ok": true,
-  "plugin": { "name": "@ds-hu/dsh-tailcat-remote", "version": "0.3.0" },
+  "plugin": { "name": "@ds-hu/dsh-tailcat-remote", "version": "0.4.0" },
   "surface": { "profile": "web" },
   "now": "2026-11-24T16:22:50.998Z",
   "web": { "protocol": "http:", "port": 3080 },
@@ -33,11 +33,47 @@
     "restartMaxDelayMs": 30000,
     "customDerpMap": false
   },
+  "settings": {
+    "addressMode": "stable",
+    "keyName": "dsh-tailcat",
+    "regionMode": "auto",
+    "regionValue": "",
+    "psk": true,
+    "hybrid": false,
+    "fullAddress": false,
+    "verbose": false,
+    "logAccess": true,
+    "autoStart": true,
+    "restartEnabled": true,
+    "maxRestartAttempts": 10,
+    "restartBaseDelayMs": 500,
+    "restartMaxDelayMs": 30000,
+    "extraTargets": [],
+    "sources": {
+      "addressMode": "config",
+      "keyName": "config",
+      "regionMode": "config",
+      "regionValue": "config",
+      "psk": "config",
+      "hybrid": "config",
+      "fullAddress": "config",
+      "verbose": "config",
+      "logAccess": "config",
+      "autoStart": "config",
+      "restartEnabled": "config",
+      "maxRestartAttempts": "config",
+      "restartBaseDelayMs": "config",
+      "restartMaxDelayMs": "config",
+      "extraTargets": "config"
+    }
+  },
   "relay": {
     "mapUrl": "",
     "custom": false,
     "source": "default",
     "insecure": false,
+    "fullAddress": false,
+    "needsClientMap": false,
     "clientEnv": ""
   },
   "door": {
@@ -120,6 +156,7 @@
   "preferences": {
     "sidebarEntry": true,
     "derpMapUrl": "",
+    "settings": {},
     "file": "/home/you/.dsh/tailcat-remote/preferences.json",
     "updatedAt": null,
     "warnings": []
@@ -141,9 +178,11 @@
 
 `tailcat.binary.source` 的取值：`managed`（受管安装）、`path`（PATH 或常见安装位置）、`config`（显式 `binaryPath`）。
 
-`relay` 是面板看到的有效中继来源：`mapUrl` 为空表示 tailcat 官方 map；非空时 `source` 为 `"panel"`（面板偏好）或 `"config"`（profile 配置兜底），`custom` 等价于 `mapUrl !== ""`。`insecure` 在 URL 为 `http://` 时为 `true`；`clientEnv` 是给客户端的 `TAILCAT_DERPMAP_URL` 赋值。`config` 视图只保留 `customDerpMap` 布尔值，不把部署配置的 URL 混进面板运行状态。
+`settings` 是面板与 profile 配置合并后的 tailcat 运行设置。`sources[key]` 为 `"panel"` 表示面板保存了该字段的覆盖，`"config"` 表示仍跟随部署配置；面板据此在字段旁标注来源，避免把策略值误当成默认值。`extraTargets` 是规范化的 `virtual:target` 列表。
 
-`preferences` 是面板自己拥有的偏好，与部署配置分开：`sidebarEntry` 表示侧栏是否保留一行快捷入口（默认 `true`）；`derpMapUrl` 是可选的面板中继 map 覆盖（默认 `""`）。`sidebarEntry` 由客户端在 apply 时读一次，决定是否注册 `sidebar.panellist`；`main` 页面与设置 section 始终注册。`derpMapUrl` 为空时回退到 profile 的 `derpMapUrl`，再回退到 tailcat 官方 map。保存 map 不会重建 tailcat 密钥，因此稳定密钥的短地址不变；运行中的隧道会重启读取新 map，若 30 秒内没有上线，面板恢复上一个偏好并返回错误。文件缺失、损坏、URL 非法或字段类型不对时按默认值处理并带 `warnings`，不会因为一次读失败而让入口消失。
+`relay` 是面板看到的有效中继来源：`mapUrl` 为空表示 tailcat 官方 map；非空时 `source` 为 `"panel"`（面板偏好）或 `"config"`（profile 配置兜底），`custom` 等价于 `mapUrl !== ""`。`insecure` 在 URL 为 `http://` 时为 `true`；`clientEnv` 是给客户端的 `TAILCAT_DERPMAP_URL` 赋值。`fullAddress` 为 `true` 时 tailcat 打印内嵌 DERP 节点的完整地址，`needsClientMap` 为 `false`，`clientEnv` 为空——客户端不需要 map。`config` 视图只保留 `customDerpMap` 布尔值，不把部署配置的 URL 混进面板运行状态。
+
+`preferences` 是面板自己拥有的偏好，与部署配置分开：`sidebarEntry` 表示侧栏是否保留一行快捷入口（默认 `true`）；`derpMapUrl` 是可选的面板中继 map 覆盖（默认 `""`）；`settings` 只保存面板显式改过的 tailcat 字段（默认 `{}`），未出现的键继续跟随 profile 配置。`sidebarEntry` 由客户端在 apply 时读一次，决定是否注册 `sidebar.panellist`；`main` 页面与设置 section 始终注册。`derpMapUrl` 为空时回退到 profile 的 `derpMapUrl`，再回退到 tailcat 官方 map。保存 map 不会重建 tailcat 密钥，因此稳定密钥的短地址不变；运行中的隧道会重启读取新 map，若 30 秒内没有上线，面板恢复上一个偏好并返回错误。文件缺失、损坏、URL 非法或字段类型不对时按默认值处理并带 `warnings`，不会因为一次读失败而让入口消失。偏好文件版本为 `2`；旧文件没有 `settings` 时按空覆盖读取。
 
 ### `surface`
 
@@ -171,10 +210,11 @@ Host 启动这个插件时所在的 profile，只在面板里用于显示运行�
 | `start` | — | 启动 tailcat；已停止时重建进程 | `tailcat.desired: true` |
 | `stop` | — | 停止 tailcat，保留 door | `tailcat.phase: "stopped"`，地址清空 |
 | `restart` | — | 停掉再用当前配置启动；地址通常不变 | 新进程、`restarts` 递增 |
-| `rotate` | — | 覆盖保存密钥、重启、等新地址上线 | `tailcat.address` 改变，旧地址失效 |
+| `rotate` | `region?: { regionMode, regionValue }` | 可先保存下次换地址的区域；覆盖保存密钥、重启、等新地址上线。`ephemeral` 模式不支持轮换区域 | `tailcat.address` 改变，旧地址失效；`settings.regionMode` / `regionValue` 若提交则更新 |
 | `devices` | `allow: string[]` | 规范化并持久化白名单；运行中的 tailcat 会重启以应用 | `devices.enforced` / `count` 更新 |
 | `sidebar` | `sidebarEntry: boolean` | 持久化侧栏入口开关。不重启任何进程；页面在下次加载时按新值注册快捷行 | `preferences.sidebarEntry` 更新 |
 | `derpMap` | `derpMapUrl: string` | 持久化可选 DERP map URL；空串清除面板覆盖。不重建密钥；运行中的隧道会重启读取新 map，失败时恢复上一个偏好 | `relay.*` 与 `preferences.derpMapUrl` 更新 |
+| `settings` | `settings: { … }` | 合并并持久化 tailcat 设置覆盖；`null` 删除某个覆盖。需要重启的字段会让运行中的隧道重启并等待上线，失败时恢复上一个覆盖并返回错误 | `settings.*` / `preferences.settings` 更新，必要时 `tailcat` 重启 |
 | `install` | `force?: boolean` | 安装受管 tailcat。默认会跳过已有受管副本；`force` 强制重新安装。隧道若在运行会短暂停止，成功后按原状态恢复 | `installer.*` 与 `tailcat.binary.source` 更新 |
 
 示例：
@@ -184,6 +224,9 @@ Host 启动这个插件时所在的 profile，只在面板里用于显示运行�
 { "action": "install", "force": true }
 { "action": "sidebar", "sidebarEntry": false }
 { "action": "derpMap", "derpMapUrl": "https://relay.example.com/derpmap.json" }
+{ "action": "settings", "settings": { "fullAddress": true, "psk": true } }
+{ "action": "settings", "settings": { "addressMode": null } }
+{ "action": "rotate", "region": { "regionMode": "explicit", "regionValue": "304" } }
 ```
 
 `allow: []` 表示仅凭地址访问；非空数组会变成 `tailcat serve --allow=…`。
@@ -199,6 +242,7 @@ Host 启动这个插件时所在的 profile，只在面板里用于显示运行�
 | 400 | `invalid-device-key` / `invalid-device-list` | 公钥格式不对或 `allow` 不是数组 |
 | 400 | `invalid-derp-map-url` | map URL 不是绝对 HTTP(S) URL、带凭据/片段或超过长度上限 |
 | 400 | `invalid-preference` | 偏好字段类型不对 |
+| 400 | `invalid-settings` | 设置字段类型/范围不对，或组合不可能（hybrid 必须有 PSK、非 auto 区域必须给值、额外端口冲突） |
 | 409 | `door-in-use` / `door-path-occupied` | door socket 被另一个活进程占用，或路径不是 socket |
 | 409 | `door-tls-unsupported` | Web listener 是 HTTPS |
 | 413 | `body-too-large` | 请求体超过 64 KiB |
@@ -207,6 +251,7 @@ Host 启动这个插件时所在的 profile，只在面板里用于显示运行�
 | 409 | `tailcat-binary-overridden` | `binaryPath` 是显式路径，受管安装不会生效 |
 | 502 | `tailcat-download-failed` / `tailcat-checksum-*` / `tailcat-archive-invalid` | 下载、校验或解压失败 |
 | 502 | `derp-map-start-failed` / `derp-map-apply-failed` | 新 map 下 tailcat 未上线或启动失败；偏好已回滚到上一个 map |
+| 502 | `settings-start-failed` / `settings-apply-failed` | 新设置下 tailcat 未上线或启动失败；设置覆盖已回滚到上一组值 |
 | 503 | `tailcat-not-found` / `tailcat-spawn-failed` | tailcat 找不到或无法启动 |
 | 503 | `tailcat-brew-missing` / `tailcat-extract-unavailable` | macOS 没有 Homebrew，或系统没有解压能力 |
 | 503 | `tailcat-version-too-old` | 检测到/安装到的 tailcat 低于 0.8.0，缺少本插件依赖的能力 |
@@ -217,4 +262,4 @@ Host 启动这个插件时所在的 profile，只在面板里用于显示运行�
 
 ## 兼容性
 
-这是插件内部契约，不承诺跨大版本稳定。客户端与 Host 在同一个包里发布，版本一致；升级时一起升级。白名单文件格式是持久化契约（`version: 1`），需要向后兼容。
+这是插件内部契约，不承诺跨大版本稳定。客户端与 Host 在同一个包里发布，版本一致；升级时一起升级。白名单文件格式是持久化契约（`version: 1`），偏好文件版本为 `2`，两者都需要向后兼容。

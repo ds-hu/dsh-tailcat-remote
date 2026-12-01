@@ -88,14 +88,14 @@ sequenceDiagram
 1. Host 插件激活，`RemoteAccess.start()` 先启动 door，再按 `autoStart` 启动 tailcat。
 2. Door 在 Linux/macOS 监听 Unix socket，在 Windows 监听 `127.0.0.1:<port>`。Unix socket 路径已存在且可连接时，说明另一个实例还在用，door 报错；若是上次崩溃留下的死文件，door 在确认不可连接后删除并重建。
 3. 可执行文件解析：显式 `binaryPath` 优先；默认值时先看受管目录 `$DSH_HOME/tailcat-remote/bin/tailcat`，再看 `subprocess.resolveExecutable` 解析的 PATH 和常见包管理器位置。失败会进入 `error` 状态，并在面板显示安装提示。
-4. 保存密钥：`stable` 模式检查 `<user config>/tailcat/keys/<keyName>.private.json`，不存在就运行一次 `tailcat genkey --fixed-region`。`ephemeral` 模式传 `--key=new`，每次启动换地址。
-5. 启动：socket 模式为 `tailcat --json --key=… serve --log [--allow=…] 13080:<socket>`；TCP 模式为 `… serve --log [--allow=…] <port>:127.0.0.1:<port>`。
+4. 保存密钥：`stable` 模式检查 `<user config>/tailcat/keys/<keyName>.private.json`，不存在就运行一次 `tailcat genkey`。`regionMode: auto` 传 `--fixed-region`（把当时最近的 region 写进密钥），`explicit` 传 `--region=<ID/code/name>`，`hosts` 传 `--region=<host1,host2>`；`psk: false` 额外传 `--psk=false`。`ephemeral` 模式传 `--key=new`，每次启动换地址。
+5. 启动：socket 模式为 `tailcat [--verbose] --json --key=… [--derp-map-url=…] serve --log [--full-address] [--psk=false] [--hybrid] [--allow=…] 13080:<socket>[,<virtual>:<target>…]`；TCP 模式把 door 目标换成 `<port>:127.0.0.1:<port>`。旧默认配置不产生新参数，命令行与 v0.2.x 一致。
 6. 上线：stdout 的 `{"listenAddr":"tc…"}` 或 stderr 的 `Server listening …` 任一线索都会把状态置为 `online`；面板开始显示地址、二维码和 forwarded 命令。
 7. 退出：意外退出且 `restartEnabled` 时按指数退避重启，连续失败达到 `maxRestartAttempts` 后停在 `error`；主动停止不重启。
 8. 安装：面板点“一键安装 tailcat”后，`RemoteAccess.installTailcat()` 串行排队，先停掉当前隧道（如果存在），下载/校验/解压/探测，原子替换受管可执行文件，再按原来的 `desired` 状态恢复隧道。安装失败会恢复旧进程。
 9. 停用插件时先停 tailcat，再关 door 并删除 socket 文件。
 
-`RemoteAccess` 用一个 promise 队列串行化 `start/stop/restart/rotate/saveDevices/install`，所以页面的重复点击不会产生两个 tailcat 进程或两个并发下载。读取快照不走队列。
+`RemoteAccess` 用一个 promise 队列串行化 `start/stop/restart/rotate/saveSettings/saveDerpMapUrl/saveDevices/install`，所以页面的重复点击不会产生两个 tailcat 进程、两次设置写入或两个并发下载。读取快照不走队列。
 
 ### 受管安装的优先级
 
@@ -111,7 +111,7 @@ sequenceDiagram
 | --- | --- | --- |
 | `$DSH_HOME/tailcat-remote.sock` | door 的 Unix socket，模式 0600（Windows 使用回环 TCP） | Door |
 | `$DSH_HOME/tailcat-remote/devices.json` | 设备公钥白名单，模式 0600，原子替换 | RemoteAccess |
-| `$DSH_HOME/tailcat-remote/preferences.json` | 面板偏好（`sidebarEntry`、`derpMapUrl`），模式 0600，原子替换；缺失/损坏按默认值 | RemoteAccess |
+| `$DSH_HOME/tailcat-remote/preferences.json` | 面板偏好（`sidebarEntry`、`derpMapUrl`、面板显式改过的 tailcat `settings`），模式 0600，原子替换；缺失/损坏按默认值 | RemoteAccess |
 | `$DSH_HOME/tailcat-remote/bin/tailcat[.exe]` | 受管可执行文件，模式 0755，原子替换 | TailcatInstaller |
 | `$DSH_HOME/tailcat-remote/bin/tailcat.json` | 受管版本、来源、校验值、安装时间，模式 0600 | TailcatInstaller |
 | `<user config>/tailcat/keys/<keyName>.private.json` | tailcat 保存的服务器密钥；路径按 Go `os.UserConfigDir`：Linux XDG/.config、macOS `Application Support`、Windows `%AppData%` | tailcat 自己 |
@@ -130,8 +130,15 @@ sequenceDiagram
 | `listen` | Linux/macOS 为 `socket`，Windows 为 `tcp` | `socket` 使用 0600 Unix socket；`tcp` 绑定 `127.0.0.1:<port>`，并以 `<port>:127.0.0.1:<port>` 显式映射，避免 localhost 解析到 IPv6。tailcat 在 Windows 不支持 Unix socket 目标，所以 Windows 默认走回环 TCP。 |
 | `socketPath` | 空 | 空表示 `$DSH_HOME/tailcat-remote.sock`。 |
 | `keyName` | `dsh-tailcat` | 保存密钥名；带 `/` 时按路径处理。 |
-| `addressMode` | `stable` | `stable` 重启不变；`ephemeral` 每次启动换地址。 |
+| `addressMode` | `stable` | `stable` 重启不变；`ephemeral` 每次启动换地址。面板可覆盖。 |
 | `derpMapUrl` | 空 | 自定义 DERP map 的默认 URL；空表示用 tailcat 的。面板的 `preferences.derpMapUrl` 非空时优先，否则回退到这里。 |
+| `regionMode` | `auto` | 生成/轮换稳定密钥时如何选 region：`auto` 把当时最近的 region 写进密钥；`explicit` 用 `regionValue` 的 ID/code/name；`hosts` 用逗号分隔的 DERP 主机名。面板可覆盖。 |
+| `regionValue` | 空 | `explicit` / `hosts` 模式的值；面板在“中继与地址”页配置。 |
+| `psk` | `true` | 是否在地址里包含 WireGuard 预共享密钥。关闭会缩短地址但降低安全；默认保持开启。面板可覆盖。 |
+| `hybrid` | `false` | 实验性混合后量子握手；必须同时开启 `psk`，且客户端要支持。面板可覆盖。 |
+| `fullAddress` | `false` | 打印内嵌 DERP 节点的完整地址；客户端不再需要 map。面板可覆盖。 |
+| `verbose` | `false` | 传 `--verbose`，stderr 更详细；诊断区显示尾部。面板可覆盖。 |
+| `extraTargets` | `[]` | 额外的 `virtual:target` 映射，例如 `8080:localhost:8080`、`8022:unix:/run/app.sock`；最多 32 条，不能复用 door 端口。面板的“隧道与身份”页逐行编辑。 |
 | `autoStart` | `true` | Host 激活时是否自动起隧道。 |
 | `logAccess` | `true` | 传 `--log`，面板显示最近连接与拒绝。 |
 | `restartEnabled` | `true` | 意外退出后是否自动重启。 |
@@ -139,11 +146,13 @@ sequenceDiagram
 | `restartBaseDelayMs` | `500` | 首次退避；之后翻倍。 |
 | `restartMaxDelayMs` | `30000` | 单次退避上限。 |
 
-`addressMode: ephemeral` 与 `autoStart` 同时开启时，每次 Host 重启地址都会变化；想用二维码长期配对就用 `stable`，需要换地址时在面板点“更换地址”。
+`addressMode: ephemeral` 与 `autoStart` 同时开启时，每次 Host 重启地址都会变化；想用二维码长期配对就用 `stable`，需要换地址时在面板点“更换地址”。`psk`、`hybrid`、`fullAddress`、`keyName` 也属于会改变地址的字段；`extraTargets`、`verbose`、`logAccess` 只重启隧道，不改地址。
 
 ### 中继 map 的优先级与地址稳定性
 
 有效 map 的来源按顺序是：面板偏好 `preferences.derpMapUrl`、profile 配置 `derpMapUrl`、tailcat 官方 map。面板留空即回退到配置；两者都空时不传 `--derpmap-url`，命令行与 v0.2.x 完全一致。`configView` 只暴露 `customDerpMap` 布尔值，不把 URL 写进 `config`，因为它属于面板运行状态。
+
+`fullAddress: true` 是 map 的替代方案：地址本身内嵌当前 DERP 节点，客户端不再需要 `TAILCAT_DERPMAP_URL`；代价是地址更长，且节点列表会随地址一起变化。面板在“中继与地址”页明确区分短地址与完整地址。
 
 自定义 map 采用短地址方案：地址只引用 region ID，不在地址里携带中继列表。保存 map 时 **绝不调用 `genkey`**，稳定密钥的地址因此不变；若隧道在运行，插件停掉进程再用同一把密钥和新的 `--derpmap-url` 重启，并等地址重新出现（30 秒）。自定义 map 必须包含当前密钥的 region；漏掉时 tailcat 无法建立隧道，插件把偏好回滚到上一个 map 并重启旧 map，错误返回给页面。要换 region 只能显式点“更换地址”，那是另一条会覆盖密钥的路径。
 
@@ -151,19 +160,30 @@ sequenceDiagram
 
 页面本体是 `settings.section` 里的一个 section：id `tailcat-remote`，`order: 30`（排在 Agent 预设之后），`locale: 'tailcat-remote'` 拿到注入的 `t`；导航图标是同 id 的 `settings.section.icon`。这一份注册是无条件的——设置里永远能进。
 
-侧边栏的面板列表另有一行快捷入口，是 **面板偏好** 而不是部署配置：`preferences.json` 的 `sidebarEntry`，默认开，页面里的「界面」卡片直接开关它。开时客户端额外注册 `sidebar.panellist` 的一行（同 id、同图标、`order: 30`）；`main` 页面（`key: 'tailcat-remote'`，`locale: tailcat-remote`）无条件注册，所以关掉入口、或旧布局还记着这个面板时，页面仍然可被选中，不会留下空白画布。两处是同一个 `RemoteSection`；`main` 的那一份套在 `.tcr-page` 里，由它负责整页高度和滚动，而设置里的那一份什么都不接管。客户端在 apply 时 `GET /api/tailcat-remote` 读一次 `preferences.sidebarEntry`，读不到就按默认开处理——一次请求失败不该让快捷入口消失；开关写入后刷新页面生效。
+侧边栏的面板列表另有一行快捷入口，是 **面板偏好** 而不是部署配置：`preferences.json` 的 `sidebarEntry`，默认开，页面里“自动化”页的开关直接改它。开时客户端额外注册 `sidebar.panellist` 的一行（同 id、同图标、`order: 30`）；`main` 页面（`key: 'tailcat-remote'`，`locale: tailcat-remote`）无条件注册，所以关掉入口、或旧布局还记着这个面板时，页面仍然可被选中，不会留下空白画布。两处是同一个 `RemoteSection`；`main` 的那一份套在 `.tcr-page` 里，由它负责整页高度和滚动，而设置里的那一份什么都不接管。
 
-「中继来源」卡片是第二类面板偏好：输入可选 DERP map URL，保存走 `derpMap` 动作。卡片展示 `relay.source`（面板 / 配置 / 官方），自定义时给出客户端需要设置的 `TAILCAT_DERPMAP_URL=…` 和“map 必须包含当前 region”的提示；`http://` 会显示告警。保存按钮只在有改动时可用，成功后清除 dirty 状态；失败时保留用户输入，但 Host 已回滚实际偏好，下一次轮询会显示旧值。二维码下方会额外提示：自定义 map 时二维码只包含短地址，客户端仍需设置同一个 map。
+页面是“信号台”而不是卡片墙：顶部一条实时状态带（相位、区域、启停/刷新），下面一条通道栏把设置分成六页，每页只有一张带分隔线的 sheet：
 
-设置面板的内容列拥有滚动和水平内边距，所以页面自己不设高度、不设 `overflow`，只描述这一列里的内容。面板宽 800，内容列约 560px，因此诊断网格是单列，**状态与诊断**和**最近连接**默认折叠，状态与配对两块保持在第一屏。侧边栏那一份跑在 `main` 里，网格在宽屏变两列。
+- **概览**：状态与配对（地址遮罩/显示、二维码、`tailcat forward` 命令、本地 URL、客户端 map 提示）、运行事实。安装卡片只在 tailcat 缺失时出现。
+- **隧道与身份**：地址模式、保存密钥名、只读 door 端口、额外端口映射。每行保存 `virtual:target`，校验端口范围、重复和 door 端口冲突。
+- **中继与地址**：自定义 DERP map（独立保存，不换密钥）、短/完整地址格式、下次换地址的区域、两步确认的“更换地址并应用区域”。
+- **访问与凭据**：设备白名单 textarea（独立保存）、PSK、混合后量子握手、访问日志、详细日志。
+- **自动化**：Host 启动后自动启动、异常退出重启、最大连续重启次数、退避基数和上限、侧边栏入口。
+- **状态与诊断**：只读运行事实、安装器、警告、stderr 尾部与最近连接；后两者默认折叠。
+
+字段旁的小标签说明来源（`配置文件` / `面板`）和影响（`重启` / `会变地址`）。只有改动所在的页出现保存栏，保存成功才清除 dirty；`preferences.settings` 只写显式改过的键，`null` 表示删除覆盖、回到配置。`regionMode` / `regionValue` / `autoStart` / 重启策略不需要重启：区域只在下次显式换地址时读取，`autoStart` 在下次 Host 启动时读取，重启策略每次退出时读取。地址相关的保存失败时 Host 恢复上一组覆盖并重启旧设置，页面保留草稿但下一次轮询会显示回滚后的生效值。
+
+“中继来源”独立保存：输入可选 DERP map URL，保存走 `derpMap` 动作。页面展示 `relay.source`（面板 / 配置 / 官方），自定义且 `needsClientMap` 时给出客户端需要设置的 `TAILCAT_DERPMAP_URL=…`；`fullAddress` 时显示“客户端无需 map”；`http://` 会告警。保存按钮只在有改动时可用，失败时 Host 回滚偏好，下一次轮询显示旧值。
+
+设置面板的内容列拥有滚动和水平内边距，所以页面自己不设高度、不设 `overflow`，只描述这一列里的内容。面板宽 800，内容列约 560px，因此通道栏在设置里是横向滚动条；`main` 页面宽度足够时变成左侧竖向导航。诊断页的两块 `<details>` 默认关闭，状态与配对留在第一屏。
 
 页面只做显示与动作，不持有业务状态：
 
 - 每 2.5 秒 `GET /api/tailcat-remote`，页面隐藏时暂停；
 - 动作 `POST` 同一路径，成功后用响应里的快照立即刷新；
 - 二维码由 Host 生成矩阵，客户端只把矩阵转成一条 SVG path，避免把 56KB 的 QR 生成器再打包进客户端；
-- 地址默认显示为 `****`，点“显示地址”才展开；页面不渲染客户端命令与使用步骤，只保留地址、二维码和本地 URL；本地 URL 也有复制按钮，复制失败时回退到隐藏 textarea + `execCommand`；
-- “更换地址”是两步确认，并明确提示：旧地址立即失效，但已签发的 DSH 浏览器 cookie 不会因此撤销；
+- 地址默认遮罩，点“显示”才展开；另外提供显示地址、二维码、`tailcat forward` 命令、本地 URL 和客户端 map 环境变量；
+- “更换地址”是两步确认，并明确提示：旧地址立即失效，但已签发的 DSH 浏览器 cookie 不会因此撤销；`ephemeral` 模式禁用此按钮；
 - 安装卡片显示系统检测结果、平台安装方式、下载进度、错误和手动安装链接。
 
 ## 老 WebView 兼容
