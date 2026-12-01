@@ -7,6 +7,7 @@ import { Door } from './door.js';
 import { buildForwardCommand } from './parse.js';
 import { qrMatrix } from './qr.js';
 import { relayView } from './relay.js';
+import { effectiveSettings as resolveEffectiveSettings, mergeSettings, normalizeSettingsPatch, settingsNeedRestart, settingsSources, validateEffectiveSettings } from './settings.js';
 import { TailcatInstaller } from './installer.js';
 import { surfaceOf } from './surface.js';
 import { TailcatSupervisor } from './tailcat.js';
@@ -41,6 +42,7 @@ export class RemoteAccess {
       logger: ctx.logger,
       installer: this.installer,
       derpMapUrl: () => this.effectiveDerpMapUrl(),
+      settings: () => this.effectiveSettings(),
     });
     this.door = new Door(ctx, config, ctx.logger);
     this.ops = Promise.resolve();
@@ -75,7 +77,7 @@ export class RemoteAccess {
     } catch (error) {
       this.logger.warn(`tailcat-remote: could not inspect an existing tailcat: ${errorMessage(error)}`);
     }
-    if (this.config.autoStart && this.door.phase === 'listening') {
+    if (this.effectiveSettings().autoStart && this.door.phase === 'listening') {
       try {
         await this.tailcat.start();
       } catch (error) {
@@ -113,9 +115,25 @@ export class RemoteAccess {
     });
   }
 
-  /** Replace the tailcat address and wait until the new server is online. */
-  rotateAddress() {
+  /**
+   * Replace the tailcat address and wait until the new server is online. The
+   * optional region patch is saved first, because region choices only matter at
+   * key-generation time. Saving it does not restart the tunnel on its own.
+   * @param {object} [region] - optional regionMode/regionValue patch.
+   */
+  rotateAddress(region) {
     return this.enqueue(async () => {
+      if (region && typeof region === 'object') {
+        const patch = {};
+        if (region.regionMode !== undefined) patch.regionMode = region.regionMode;
+        if (region.regionValue !== undefined) patch.regionValue = region.regionValue;
+        if (Object.keys(patch).length > 0) {
+          const normalized = normalizeSettingsPatch(patch);
+          const next = resolveEffectiveSettings(this.config, mergeSettings(this.preferences.snapshot().settings, normalized));
+          validateEffectiveSettings(next, this.config.port);
+          this.preferences.setSettings(patch);
+        }
+      }
       await this.ensureDoor();
       await this.installer.detectSystem();
       await this.tailcat.rotate();
@@ -165,6 +183,95 @@ export class RemoteAccess {
   effectiveDerpMapUrl() {
     const preference = this.preferences.snapshot().derpMapUrl;
     return preference !== '' ? preference : this.config.derpMapUrl;
+  }
+
+  /**
+   * The effective tailcat settings: panel overrides first, then the profile
+   * config, then the safe default baked into resolveConfig. This is read again
+   * at every spawn, so a saved change reaches the next tailcat process.
+   * @returns {object} effective settings.
+   */
+  effectiveSettings() {
+    return resolveEffectiveSettings(this.config, this.preferences.snapshot().settings);
+  }
+
+  /**
+   * @private
+   * @returns {object} effective settings plus per-field origin.
+   */
+  settingsSnapshot() {
+    const overrides = this.preferences.snapshot().settings;
+    return {
+      ...resolveEffectiveSettings(this.config, overrides),
+      sources: settingsSources(this.config, overrides),
+    };
+  }
+
+  /**
+   * Persist a settings patch and apply it. Fields that tailcat only reads at
+   * spawn time restart a running tunnel; the previous overrides are restored if
+   * the new settings cannot come online. Region fields are saved without a
+   * restart because they are only read by the next explicit rotation.
+   * @param {unknown} patch - partial settings from the panel.
+   */
+  saveSettings(patch) {
+    return this.enqueue(async () => {
+      const previousOverrides = this.preferences.snapshot().settings;
+      const before = this.effectiveSettings();
+      const normalized = normalizeSettingsPatch(patch);
+      const nextOverrides = mergeSettings(previousOverrides, normalized);
+      const after = resolveEffectiveSettings(this.config, nextOverrides);
+      validateEffectiveSettings(after, this.config.port);
+      if (JSON.stringify(before) === JSON.stringify(after)) return this.snapshot();
+
+      this.preferences.setSettings(patch);
+      const wasRunning = this.tailcat.desired || Boolean(this.tailcat.handle);
+      if (!wasRunning || !settingsNeedRestart(before, after)) return this.snapshot();
+      if (this.disposed) return this.snapshot();
+
+      try {
+        await this.ensureDoor();
+        await this.installer.detectSystem();
+        await this.tailcat.restart();
+        if (!(await this.tailcat.waitForOnline(30_000))) {
+          throw new RemoteAccessError(
+            'settings-start-failed',
+            'tailcat did not come online with the new settings. The previous settings were restored.',
+            502,
+          );
+        }
+        return this.snapshot();
+      } catch (error) {
+        this.logger.warn(`tailcat-remote: settings did not apply: ${errorMessage(error)}`);
+        try {
+          this.restoreSettings(previousOverrides);
+        } catch (restoreError) {
+          this.logger.warn(`tailcat-remote: could not restore the previous settings: ${errorMessage(restoreError)}`);
+        }
+        if (!this.disposed) {
+          try {
+            await this.ensureDoor();
+            await this.tailcat.restart();
+            await this.tailcat.waitForOnline(15_000);
+          } catch (restartError) {
+            this.logger.warn(`tailcat-remote: could not restart with the previous settings: ${errorMessage(restartError)}`);
+          }
+        }
+        if (error instanceof RemoteAccessError) throw error;
+        throw new RemoteAccessError('settings-apply-failed', `Could not apply the tailcat settings: ${errorMessage(error)}`, 502);
+      }
+    });
+  }
+
+  /**
+   * @private
+   * @param {Record<string, unknown>} overrides - complete previous set.
+   */
+  restoreSettings(overrides) {
+    const patch = {};
+    for (const key of Object.keys(this.preferences.snapshot().settings)) patch[key] = null;
+    for (const [key, value] of Object.entries(overrides ?? {})) patch[key] = value;
+    this.preferences.setSettings(patch);
   }
 
   /**
@@ -224,10 +331,11 @@ export class RemoteAccess {
    * @returns {ReturnType<typeof relayView>} effective map and where it came from.
    */
   relaySnapshot() {
+    const fullAddress = this.effectiveSettings().fullAddress;
     const preference = this.preferences.snapshot().derpMapUrl;
-    if (preference !== '') return relayView(preference, 'panel');
-    if (this.config.derpMapUrl !== '') return relayView(this.config.derpMapUrl, 'config');
-    return relayView('', 'default');
+    if (preference !== '') return relayView(preference, 'panel', { fullAddress });
+    if (this.config.derpMapUrl !== '') return relayView(this.config.derpMapUrl, 'config', { fullAddress });
+    return relayView('', 'default', { fullAddress });
   }
 
   /**
@@ -313,6 +421,7 @@ export class RemoteAccess {
       },
       config: configView(this.config),
       relay: this.relaySnapshot(),
+      settings: this.settingsSnapshot(),
       door: this.door.snapshot(),
       tailcat,
       installer: this.installer.snapshot(),

@@ -11,6 +11,13 @@ test('Config defaults describe the safe common case', () => {
   assert.equal(config.keyName, 'dsh-tailcat');
   assert.equal(config.addressMode, 'stable');
   assert.equal(config.derpMapUrl, '');
+  assert.equal(config.regionMode, 'auto');
+  assert.equal(config.regionValue, '');
+  assert.equal(config.psk, true);
+  assert.equal(config.hybrid, false);
+  assert.equal(config.fullAddress, false);
+  assert.equal(config.verbose, false);
+  assert.deepEqual(config.extraTargets, []);
   assert.equal(config.autoStart, true);
   assert.equal(config.logAccess, true);
   assert.equal(config.restartEnabled, true);
@@ -48,6 +55,13 @@ test('resolveConfig repairs malformed rows instead of throwing', () => {
   assert.equal(config.maxRestartAttempts, 100);
   assert.equal(config.restartBaseDelayMs, 500);
   assert.equal(config.restartMaxDelayMs, 30_000);
+  assert.equal(config.regionMode, 'auto');
+  assert.equal(config.regionValue, '');
+  assert.equal(config.psk, true);
+  assert.equal(config.hybrid, false);
+  assert.equal(config.fullAddress, false);
+  assert.equal(config.verbose, false);
+  assert.deepEqual(config.extraTargets, []);
   assert.equal(config.autoStart, true);
   assert.equal(config.logAccess, true);
   assert.equal(config.restartEnabled, true);
@@ -61,6 +75,13 @@ test('resolveConfig keeps the configured values that are valid', () => {
     keyName: 'custom-key',
     addressMode: 'ephemeral',
     derpMapUrl: 'https://derp.example/map.json',
+    regionMode: 'explicit',
+    regionValue: '304',
+    psk: false,
+    hybrid: false,
+    fullAddress: true,
+    verbose: true,
+    extraTargets: ['8080:localhost:8080'],
     autoStart: false,
     logAccess: false,
     restartEnabled: false,
@@ -77,6 +98,13 @@ test('resolveConfig keeps the configured values that are valid', () => {
     keyName: 'custom-key',
     addressMode: 'ephemeral',
     derpMapUrl: 'https://derp.example/map.json',
+    regionMode: 'explicit',
+    regionValue: '304',
+    psk: false,
+    hybrid: false,
+    fullAddress: true,
+    verbose: true,
+    extraTargets: ['8080:localhost:8080'],
     autoStart: false,
     logAccess: false,
     restartEnabled: false,

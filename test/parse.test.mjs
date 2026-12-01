@@ -221,3 +221,57 @@ test('sanitizeLine removes tailcat addresses and full node keys', () => {
 test('sanitizeLine keeps ordinary lines readable', () => {
   assert.equal(sanitizeLine('  # Selected bootstrap relay region 304, Tokyo  '), '# Selected bootstrap relay region 304, Tokyo');
 });
+
+test('buildServeArgs forwards the native server modes', () => {
+  assert.deepEqual(
+    buildServeArgs({
+      binaryPath: 'tailcat',
+      port: 13_080,
+      listen: 'socket',
+      socketPath: '/tmp/door.sock',
+      keyName: 'dsh-tailcat',
+      addressMode: 'stable',
+      allow: [],
+      logAccess: true,
+      verbose: true,
+      fullAddress: true,
+      psk: false,
+      hybrid: true,
+      extraTargets: ['8080:localhost:8081', '8022:unix:/run/app.sock'],
+    }),
+    [
+      'tailcat',
+      '--verbose',
+      '--json',
+      '--key=dsh-tailcat',
+      'serve',
+      '--log',
+      '--full-address',
+      '--psk=false',
+      '--hybrid',
+      '13080:/tmp/door.sock,8080:localhost:8081,8022:unix:/run/app.sock',
+    ],
+  );
+});
+
+test('buildGenkeyArgs switches between nearest, explicit and custom-host regions', () => {
+  assert.deepEqual(
+    buildGenkeyArgs({ binaryPath: 'tailcat', keyName: 'dsh-tailcat', force: true, regionMode: 'auto', psk: true }),
+    ['tailcat', 'genkey', '--force', '--key=dsh-tailcat', '--fixed-region'],
+  );
+  assert.deepEqual(
+    buildGenkeyArgs({ binaryPath: 'tailcat', keyName: 'dsh-tailcat', regionMode: 'explicit', regionValue: '304', psk: false }),
+    ['tailcat', 'genkey', '--key=dsh-tailcat', '--region=304', '--psk=false'],
+  );
+  assert.deepEqual(
+    buildGenkeyArgs({ binaryPath: 'tailcat', keyName: 'dsh-tailcat', regionMode: 'hosts', regionValue: 'derp-a.example,derp-b.example' }),
+    ['tailcat', 'genkey', '--key=dsh-tailcat', '--region=derp-a.example,derp-b.example'],
+  );
+});
+
+test('buildGenkeyArgs requires a value for a non-auto region', () => {
+  assert.throws(
+    () => buildGenkeyArgs({ binaryPath: 'tailcat', keyName: 'dsh-tailcat', regionMode: 'explicit', regionValue: '' }),
+    /regionValue is required/,
+  );
+});

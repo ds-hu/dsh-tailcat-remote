@@ -58,15 +58,19 @@ export function normalizeDerpMapUrl(value) {
  * deployment-settings surface.
  * @param {string} mapUrl - effective URL, or empty for tailcat's default map.
  * @param {'panel' | 'config' | 'default'} source - where the effective value came from.
- * @returns {{ mapUrl: string, custom: boolean, source: 'panel' | 'config' | 'default', insecure: boolean, clientEnv: string }} relay view.
+ * @param {{ fullAddress?: boolean }} [options] - whether the address embeds its DERP nodes.
+ * @returns {{ mapUrl: string, custom: boolean, source: 'panel' | 'config' | 'default', insecure: boolean, fullAddress: boolean, needsClientMap: boolean, clientEnv: string }} relay view.
  */
-export function relayView(mapUrl, source) {
+export function relayView(mapUrl, source, options = {}) {
   const url = typeof mapUrl === 'string' ? mapUrl : '';
+  const fullAddress = options.fullAddress === true;
   return {
     mapUrl: url,
     custom: url !== '',
     source: source === 'panel' || source === 'config' ? source : 'default',
     insecure: /^http:\/\//i.test(url),
-    clientEnv: url === '' ? '' : `TAILCAT_DERPMAP_URL=${url}`,
+    fullAddress,
+    needsClientMap: url !== '' && !fullAddress,
+    clientEnv: url === '' || fullAddress ? '' : `TAILCAT_DERPMAP_URL=${url}`,
   };
 }

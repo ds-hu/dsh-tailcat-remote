@@ -27,15 +27,16 @@ export class TailcatSupervisor {
   /**
    * @param {object} ctx - Host plugin context.
    * @param {ReturnType<import('./config.js').resolveConfig>} config - resolved config.
-   * @param {{ devices: ReturnType<import('./devices.js').createDeviceStore>, logger: any, installer?: import('./installer.js').TailcatInstaller, derpMapUrl?: () => string }} options - collaborators. `derpMapUrl` is read at spawn time so a panel change applies without rebuilding the supervisor.
+   * @param {{ devices: ReturnType<import('./devices.js').createDeviceStore>, logger: any, installer?: import('./installer.js').TailcatInstaller, derpMapUrl?: () => string, settings?: () => object }} options - collaborators. `derpMapUrl` and `settings` are read at spawn time so a panel change applies without rebuilding the supervisor.
    */
-  constructor(ctx, config, { devices, logger, installer, derpMapUrl }) {
+  constructor(ctx, config, { devices, logger, installer, derpMapUrl, settings }) {
     this.ctx = ctx;
     this.config = config;
     this.devices = devices;
     this.logger = logger;
     this.installer = installer;
     this.derpMapUrl = typeof derpMapUrl === 'function' ? derpMapUrl : () => config.derpMapUrl;
+    this.readSettings = typeof settings === 'function' ? settings : () => config;
     this.events = new EventEmitter();
     this.events.setMaxListeners(50);
 
@@ -127,12 +128,22 @@ export class TailcatSupervisor {
    * The old tailcat address stops working when the new server starts.
    */
   async rotate() {
+    const settings = this.readSettings();
     await this.stop();
     this.restartAttempt = 0;
-    if (this.config.addressMode === 'stable') {
+    if (settings.addressMode === 'stable') {
+      const keyFile = tailcatKeyPath(settings.keyName);
+      const previous = fs.existsSync(keyFile) ? fs.readFileSync(keyFile) : null;
       try {
         await this.runGenkey(true);
       } catch (error) {
+        if (previous) {
+          try {
+            fs.writeFileSync(keyFile, previous, { mode: 0o600 });
+          } catch (restoreError) {
+            this.logger.warn(`tailcat-remote: could not restore the previous saved key: ${errorMessage(restoreError)}`);
+          }
+        }
         this.phase = 'error';
         this.lastError = errorMessage(error);
         this.desired = false;
@@ -169,18 +180,20 @@ export class TailcatSupervisor {
 
   /** @returns {object} display-safe state, including the address for the owner. */
   snapshot() {
+    const settings = this.readSettings();
     const endpoint = doorEndpoint(this.config);
     return {
       phase: this.phase,
       desired: this.desired,
       address: this.address,
       keyMode: this.keyMode,
-      keyName: this.config.keyName,
-      addressMode: this.config.addressMode,
+      keyName: settings.keyName,
+      addressMode: settings.addressMode,
       port: this.config.port,
       listen: this.config.listen,
       endpoint,
       region: this.region,
+      settings: { ...settings },
       binary: {
         requested: this.binary.requested,
         resolved: this.binary.resolved,
@@ -253,7 +266,7 @@ export class TailcatSupervisor {
         this.emit();
         return this.snapshot();
       }
-      if (this.config.addressMode === 'stable') await this.ensureKey();
+      if (this.readSettings().addressMode === 'stable') await this.ensureKey();
       if (!this.desired || this.disposing) {
         this.phase = 'stopped';
         this.emit();
@@ -342,7 +355,8 @@ export class TailcatSupervisor {
 
   /** @private */
   async ensureKey() {
-    this.keyFile = tailcatKeyPath(this.config.keyName);
+    const settings = this.readSettings();
+    this.keyFile = tailcatKeyPath(settings.keyName);
     if (fs.existsSync(this.keyFile)) return;
     await this.runGenkey(false);
     if (!fs.existsSync(this.keyFile)) {
@@ -355,20 +369,25 @@ export class TailcatSupervisor {
    * @param {boolean} force - overwrite an existing saved key.
    */
   async runGenkey(force) {
+    const settings = this.readSettings();
     const argv = buildGenkeyArgs({
       binaryPath: this.binary.resolved ?? this.config.binaryPath,
-      keyName: this.config.keyName,
+      keyName: settings.keyName,
       derpMapUrl: this.derpMapUrl(),
       force,
+      regionMode: settings.regionMode,
+      regionValue: settings.regionValue,
+      psk: settings.psk,
     });
     this.logger.info(`tailcat-remote: ${force ? 'rotating' : 'creating'} the saved tailcat key`);
     await this.runCollect(argv, 120_000);
-    this.keyFile = tailcatKeyPath(this.config.keyName);
+    this.keyFile = tailcatKeyPath(settings.keyName);
     this.logger.info('tailcat-remote: saved key ready');
   }
 
   /** @private */
   spawnServer() {
+    const settings = this.readSettings();
     const endpoint = doorEndpoint(this.config);
     if (endpoint.mode === 'socket' && !fs.existsSync(endpoint.socketPath)) {
       throw new RemoteAccessError(
@@ -383,11 +402,16 @@ export class TailcatSupervisor {
       port: this.config.port,
       listen: this.config.listen,
       socketPath: endpoint.mode === 'socket' ? endpoint.socketPath : '',
-      keyName: this.config.keyName,
-      addressMode: this.config.addressMode,
+      keyName: settings.keyName,
+      addressMode: settings.addressMode,
       allow,
       derpMapUrl: this.derpMapUrl(),
-      logAccess: this.config.logAccess,
+      logAccess: settings.logAccess,
+      verbose: settings.verbose,
+      psk: settings.psk,
+      hybrid: settings.hybrid,
+      fullAddress: settings.fullAddress,
+      extraTargets: settings.extraTargets,
     });
     const controller = new AbortController();
     let handle;
@@ -413,7 +437,7 @@ export class TailcatSupervisor {
     this.lastExit = null;
     this.lastError = null;
     this.startedAt = new Date().toISOString();
-    this.keyMode = this.config.addressMode === 'ephemeral' ? 'ephemeral' : 'saved';
+    this.keyMode = settings.addressMode === 'ephemeral' ? 'ephemeral' : 'saved';
     this.stderrLines = [];
     this.openConnections.clear();
     const generation = ++this.generation;
@@ -450,7 +474,7 @@ export class TailcatSupervisor {
       return;
     }
     if (typeof payload?.listenAddr === 'string' && payload.listenAddr.startsWith('tc')) {
-      this.markOnline(payload.listenAddr, this.config.addressMode === 'ephemeral' ? 'ephemeral' : 'saved');
+      this.markOnline(payload.listenAddr, this.readSettings().addressMode === 'ephemeral' ? 'ephemeral' : 'saved');
     }
   }
 
@@ -590,15 +614,16 @@ export class TailcatSupervisor {
     this.lastError = detail ? `${exitText}: ${detail}` : exitText;
     this.phase = 'error';
     this.emit();
-    if (!this.config.restartEnabled || this.restartAttempt >= this.config.maxRestartAttempts) {
+    if (!this.readSettings().restartEnabled || this.restartAttempt >= this.readSettings().maxRestartAttempts) {
       this.logger.warn(`tailcat-remote: ${this.lastError}`);
       return;
     }
     this.restartAttempt += 1;
     this.restarts += 1;
+    const settings = this.readSettings();
     const delay = Math.min(
-      this.config.restartBaseDelayMs * 2 ** (this.restartAttempt - 1),
-      this.config.restartMaxDelayMs,
+      settings.restartBaseDelayMs * 2 ** (this.restartAttempt - 1),
+      settings.restartMaxDelayMs,
     );
     this.phase = 'restarting';
     this.nextRestartAt = new Date(Date.now() + delay).toISOString();

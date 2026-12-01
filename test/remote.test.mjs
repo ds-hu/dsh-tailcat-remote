@@ -92,3 +92,101 @@ test('a map that never comes online is rolled back and the old map restarts', as
   assert.deepEqual(calls.waits, [30_000, 15_000]);
   assert.equal(calls.warnings.length, 1);
 });
+
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { createPreferenceStore } from '../src/preferences.js';
+import { resolveConfig } from '../src/config.js';
+
+/**
+ * A RemoteAccess-shaped object with real settings/preference merging and a
+ * fake supervisor. The snapshot is stubbed because these tests only assert how
+ * a save is applied, not the display model.
+ * @param {{ running?: boolean, online?: boolean[] }} [options] - fake facts.
+ */
+function settingsRemote({ running = true, online = [] } = {}) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tcr-remote-'));
+  const preferences = createPreferenceStore({ dir });
+  const calls = { restarts: 0, waits: [], warnings: [] };
+  const answers = [...online];
+  const remote = Object.assign(Object.create(RemoteAccess.prototype), {
+    config: resolveConfig({}),
+    preferences,
+    logger: { warn: (line) => calls.warnings.push(line) },
+    tailcat: {
+      get desired() {
+        return running;
+      },
+      get handle() {
+        return null;
+      },
+      restart: async () => {
+        calls.restarts += 1;
+      },
+      waitForOnline: async (timeout) => {
+        calls.waits.push(timeout);
+        return answers.length > 0 ? answers.shift() : true;
+      },
+    },
+    installer: { detectSystem: async () => {} },
+    ensureDoor: async () => {},
+    disposed: false,
+    enqueue: (operation) => operation(),
+    snapshot: () => ({ ok: true }),
+  });
+  return { remote, calls, dir, preferences };
+}
+
+test('saving settings while stopped persists them without a restart', async () => {
+  const { remote, calls, dir, preferences } = settingsRemote({ running: false });
+  try {
+    await remote.saveSettings({ fullAddress: true, addressMode: 'ephemeral' });
+    assert.equal(remote.effectiveSettings().fullAddress, true);
+    assert.equal(remote.effectiveSettings().addressMode, 'ephemeral');
+    assert.equal(preferences.snapshot().settings.fullAddress, true);
+    assert.equal(calls.restarts, 0);
+    assert.deepEqual(calls.waits, []);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('saving a restart-only setting on a running tunnel restarts and waits', async () => {
+  const { remote, calls, dir } = settingsRemote({ running: true, online: [true] });
+  try {
+    await remote.saveSettings({ verbose: true });
+    assert.equal(calls.restarts, 1);
+    assert.deepEqual(calls.waits, [30_000]);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('a setting that cannot come online is rolled back and restarted', async () => {
+  const { remote, calls, dir, preferences } = settingsRemote({ running: true, online: [false, true] });
+  try {
+    await assert.rejects(remote.saveSettings({ extraTargets: ['8080:localhost:8080'] }), (error) => {
+      assert.equal(error.code, 'settings-start-failed');
+      assert.equal(error.status, 502);
+      return true;
+    });
+    assert.equal('extraTargets' in preferences.snapshot().settings, false, 'the override rolls back');
+    assert.equal(calls.restarts, 2);
+    assert.deepEqual(calls.waits, [30_000, 15_000]);
+    assert.equal(calls.warnings.length, 1);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('a region-only change is saved without restarting', async () => {
+  const { remote, calls, dir } = settingsRemote({ running: true });
+  try {
+    await remote.saveSettings({ regionMode: 'explicit', regionValue: '304' });
+    assert.equal(calls.restarts, 0);
+    assert.equal(remote.effectiveSettings().regionMode, 'explicit');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
