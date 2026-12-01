@@ -47,7 +47,7 @@ Remote Access folds that into one plugin. The Host supervises a `tailcat` proces
 Opened from its sidebar row, the same page gets the whole canvas and the diagnostics grid widens to two columns:
 
 <p align="center">
-  <img src="docs/screenshots/05-panel.png" alt="The page opened from its sidebar row: the status wire, pairing card, and security section laid out on the wider canvas" width="820">
+  <img src="docs/screenshots/05-panel.png" alt="The page opened from its sidebar row: the status wire, pairing card, optional relay source, and security section laid out on the wider canvas" width="820">
 </p>
 
 ## Install

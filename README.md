@@ -47,7 +47,7 @@ DeepSeek Harness 默认只在本机监听。想从笔记本、手机或另一台
 从侧栏那一行打开时，同一个页面拿到整块画布，诊断网格在宽屏变成两列：
 
 <p align="center">
-  <img src="docs/screenshots/05-panel.png" alt="侧栏入口打开的远程访问页：状态线、配对卡片与安全区在更宽的画布上排开" width="820">
+  <img src="docs/screenshots/05-panel.png" alt="侧栏入口打开的远程访问页：状态线、配对卡片、可选的中继来源与安全区在更宽的画布上排开" width="820">
 </p>
 
 ## 安装
