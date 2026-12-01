@@ -386,7 +386,7 @@ test('a full address does not ask the client for a map', async () => {
 
   const view = await renderSection(okResponse(full));
 
-  assert.ok(view.text.includes('地址已内嵌中继，客户端不需要 map'));
+  assert.ok(view.text.includes('完整地址已内嵌中继，客户端无需额外设置。'));
   assert.equal(view.text.includes('TAILCAT_DERPMAP_URL='), false);
 });
 

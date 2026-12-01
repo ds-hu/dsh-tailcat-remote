@@ -46,6 +46,8 @@ test('the relay view names the source and the client environment variable', () =
     custom: false,
     source: 'default',
     insecure: false,
+    fullAddress: false,
+    needsClientMap: false,
     clientEnv: '',
   });
 

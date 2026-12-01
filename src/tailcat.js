@@ -43,7 +43,7 @@ export class TailcatSupervisor {
     this.phase = 'stopped';
     this.desired = false;
     this.address = null;
-    this.keyMode = config.addressMode === 'ephemeral' ? 'ephemeral' : 'saved';
+    this.keyMode = this.readSettings().addressMode === 'ephemeral' ? 'ephemeral' : 'saved';
     this.keyFile = null;
     this.region = null;
     this.binary = { requested: config.binaryPath, resolved: null, source: null, version: null, error: null };
