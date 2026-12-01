@@ -35,6 +35,7 @@ DeepSeek Harness 默认只在本机监听。想从笔记本、手机或另一台
 - **配对页保持精简。** 只保留地址、二维码和本地地址，不再渲染客户端命令与使用步骤；命令示例见下方“使用”。
 - **白名单限制谁能连。** 默认只有地址这一把钥匙；添加客户端公钥后，未授权设备在 tailcat 握手阶段就被拒绝。
 - **地址可换，进程可管。** 在 **设置 → 远程访问** 里启动、停止、重启、轮换地址，查看中继区域、最近连接、拒绝记录和错误信息。
+- **中继可自带。** 可选填 DERP map URL，用自己经常更换的中继；稳定密钥下短地址和已配对设备不受影响，留空则沿用原有 map（profile 配置或官方）。
 - **侧边栏入口可关。** 默认在侧边栏的面板列表里留一行快捷入口，点开就是同一个页面；页面里的「界面」卡片能直接关掉它，设置里的入口始终保留，刷新页面生效。
 - **登录仍然只有一次。** 第一次打开远程地址会走正常的 DSH 登录流程，之后浏览器沿用 HttpOnly cookie；token 不会出现在远程 URL 里。
 - **本机与远程同一页。** 页面本身通过 DSH 的 owner API 工作，在本机操作和远程操作一致。
@@ -82,7 +83,7 @@ dsh plugin --profile web add @ds-hu/dsh-tailcat-remote
 
      ```json
      {
-       "dependencies": { "@ds-hu/dsh-tailcat-remote": "^0.2.1" },
+       "dependencies": { "@ds-hu/dsh-tailcat-remote": "^0.3.0" },
        "dsh": {
          "profile": {
            "bundles": [
@@ -140,6 +141,40 @@ dsh plugin --profile web add @ds-hu/dsh-tailcat-remote
 
 4. 在客户端浏览器打开 `http://127.0.0.1:18080/`。第一次会完成 DSH 登录，之后直接进入。
 5. 分享地址前，建议先在 **安全** 区添加至少一个客户端公钥。
+
+### 自定义 DERP map（可选）
+
+默认使用 tailcat 官方中继，留空时插件行为与之前完全一致。如果国内中继经常更换、没有稳定域名，可以在 **设置 → 远程访问 → 中继来源** 填入 DERP map URL：
+
+- **地址稳定优先**：保存只重启隧道读取新 map（若隧道在运行），不会重新生成 tailcat 密钥；稳定密钥模式下已配对设备继续使用原地址。
+- **map 必须包含当前密钥的中继区域**（诊断区的“中继区域”）。例如当前是 `304`，map 里就要有 RegionID `304`；区域不匹配时 tailcat 无法建立隧道，插件会恢复上一个 map。
+- 地址仍是短地址，只引用区域 ID。客户端必须设置同一个 map：
+
+  ```sh
+  TAILCAT_DERPMAP_URL=https://relay.example.com/derpmap.json \
+    tailcat forward tc… 18080:13080
+  ```
+
+  也可以先 `tailcat --derpmap-url=… resolve tc…` 换成自包含地址再转发。Windows PowerShell 用 `$env:TAILCAT_DERPMAP_URL="…"`。
+- 二维码只编码地址，不含 map URL；扫码客户端仍要设置 `TAILCAT_DERPMAP_URL`。
+- 客户端也必须能访问这个 URL；中继变化只改 map JSON，不改插件。HTTP map 可被篡改，生产建议 HTTPS。
+
+一个最小 map 形状：
+
+```json
+{
+  "Regions": {
+    "304": {
+      "RegionID": 304,
+      "RegionCode": "cn",
+      "RegionName": "CN",
+      "Nodes": [{ "Name": "304a", "RegionID": 304, "HostName": "derp-cn.example.com" }]
+    }
+  }
+}
+```
+
+把 `RegionID` 换成当前密钥的区域 ID，节点换成你的中继；`HostName` 可以填域名或 IP，`RegionCode` / `RegionName` 只是显示标签。要保留官方中继作为兜底，就在同一份 JSON 里同时保留官方 region（地址仍只钉一个 region）。
 
 ## 安全
 

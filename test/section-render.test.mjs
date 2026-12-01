@@ -11,11 +11,12 @@ import { NS, applyPlugin, flush } from './helpers/client-harness.mjs';
 
 const snapshot = {
   ok: true,
-  plugin: { name: '@ds-hu/dsh-tailcat-remote', version: '0.2.0' },
+  plugin: { name: '@ds-hu/dsh-tailcat-remote', version: '0.3.0' },
   now: '2026-11-24T16:22:50.998Z',
   web: { protocol: 'http:', port: 3080 },
   surface: { profile: 'web' },
   config: { binaryPath: 'tailcat', port: 13080, listen: 'socket', addressMode: 'stable' },
+  relay: { mapUrl: '', custom: false, source: 'default', insecure: false, clientEnv: '' },
   door: {
     phase: 'listening',
     listening: true,
@@ -80,7 +81,7 @@ const snapshot = {
     system: { status: 'found', path: '/usr/local/bin/tailcat', version: 'v0.8.0', compatible: true, checkedAt: '2026-11-24T16:22:01.000Z' },
   },
   devices: { allow: [], enforced: false, count: 0, file: '/home/you/.dsh/tailcat-remote/devices.json', updatedAt: null, warnings: [] },
-  preferences: { sidebarEntry: true, file: '/home/you/.dsh/tailcat-remote/preferences.json', updatedAt: null, warnings: [] },
+  preferences: { sidebarEntry: true, derpMapUrl: '', file: '/home/you/.dsh/tailcat-remote/preferences.json', updatedAt: null, warnings: [] },
   pairing: {
     address: 'tc0123456789abcdef',
     port: 13080,
@@ -265,6 +266,9 @@ test('the section renders the pairing flow with diagnostics folded', async () =>
   assert.ok(view.text.includes('Unix socket'), 'the door mode is visible without opening diagnostics');
   assert.ok(view.text.includes('界面'), 'the interface card owns the page-level switches');
   assert.ok(view.text.includes('在侧边栏显示入口'), 'the sidebar shortcut is switchable from the page');
+  assert.ok(view.text.includes('中继来源'), 'the relay source is editable from the page');
+  assert.ok(view.text.includes('自定义 DERP map URL（可选）'), 'the optional map field is present');
+  assert.equal(view.text.includes('TAILCAT_DERPMAP_URL='), false, 'the client map hint appears only when a map is set');
   assert.ok(view.classNames.some((name) => name.includes('tcr-switch')), 'the preference renders as a real switch');
   assert.ok(view.classNames.some((name) => name.includes('tcr-switch-on')), 'the stored on state shows as on');
   assert.ok(view.text.includes('安全'), 'the allow-list card renders');
@@ -281,6 +285,27 @@ test('the section renders the pairing flow with diagnostics folded', async () =>
   );
   assert.equal(view.classNames.includes('tcr-page'), false, 'the section itself still owns no page frame');
   assert.equal(view.classNames.some((name) => name.includes('tcr-surface-badge')), false, 'no desktop badge on web');
+});
+
+test('a custom DERP map renders its client instruction without rotating the address', async () => {
+  const custom = JSON.parse(JSON.stringify(snapshot));
+  custom.relay = {
+    mapUrl: 'https://relay.example/derpmap.json',
+    custom: true,
+    source: 'panel',
+    insecure: false,
+    clientEnv: 'TAILCAT_DERPMAP_URL=https://relay.example/derpmap.json',
+  };
+  custom.preferences.derpMapUrl = custom.relay.mapUrl;
+
+  const view = await renderSection(okResponse(custom));
+
+  assert.ok(view.text.includes('中继来源'));
+  assert.ok(view.text.includes('客户端需要同一个 map'), 'the page explains that the address alone is not enough');
+  assert.ok(view.text.includes('TAILCAT_DERPMAP_URL=https://relay.example/derpmap.json'), 'the client environment variable is copyable');
+  assert.ok(view.text.includes('保存会重启隧道'), 'the page promises the stable key keeps its address');
+  assert.ok(view.text.includes('自定义 map 必须包含当前密钥的中继区域'), 'the region requirement is explicit');
+  assert.ok(view.text.includes('更换地址会按这份 map 重新选择 region'), 'rotation is not presented as a way to test the map');
 });
 
 test('the desktop profile keeps its badge and tray note', async () => {

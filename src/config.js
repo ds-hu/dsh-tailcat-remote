@@ -46,7 +46,9 @@ export const Config = z.object({
   derpMapUrl: z
     .string()
     .default('')
-    .description('Custom DERP map URL. Empty uses the tailcat default.'),
+    .description(
+      'Default custom DERP map URL. Empty uses the tailcat default. The Remote Access panel can override this per installation; the panel falls back to this value when its field is empty.',
+    ),
   autoStart: z.boolean().default(true).description('Start the tunnel when the Host plugin activates.'),
   logAccess: z
     .boolean()

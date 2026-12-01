@@ -2,13 +2,16 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { dataDir } from './paths.js';
 import { RemoteAccessError } from './errors.js';
+import { normalizeDerpMapUrl } from './relay.js';
+
+const PREFERENCE_VERSION = 1;
 
 /**
  * Panel preferences: the small choices the page itself owns, as opposed to the
- * deployment settings that live in the Host config. Only `sidebarEntry` exists
- * today — whether the sidebar keeps a shortcut row to the page — and it is on by
- * default, because the row is the fast path and the Settings section is always
- * there when it is off.
+ * deployment settings that live in the Host config. `sidebarEntry` controls
+ * the optional shortcut row; `derpMapUrl` is an optional override of the
+ * profile's DERP map URL. Both are panel-owned, so they survive a Host restart
+ * without touching the profile config.
  *
  * The document is deliberately tiny and forward-compatible: unknown keys are
  * preserved when the file is written, and a malformed file falls back to the
@@ -19,7 +22,7 @@ export function createPreferenceStore(options = {}) {
   const dir = options.dir ?? dataDir();
   const file = path.join(dir, 'preferences.json');
   const logger = options.logger;
-  /** @type {{ sidebarEntry: boolean }} */
+  /** @type {{ sidebarEntry: boolean, derpMapUrl: string }} */
   let value = defaults();
   /** @type {Record<string, unknown>} */
   let unknown = {};
@@ -29,9 +32,9 @@ export function createPreferenceStore(options = {}) {
 
   load();
 
-  /** @returns {{ sidebarEntry: boolean }} the documented defaults. */
+  /** @returns {{ sidebarEntry: boolean, derpMapUrl: string }} the documented defaults. */
   function defaults() {
-    return { sidebarEntry: true };
+    return { sidebarEntry: true, derpMapUrl: '' };
   }
 
   /** Read the durable document, tolerating absence and dropping invalid rows. */
@@ -61,9 +64,18 @@ export function createPreferenceStore(options = {}) {
       logger?.warn(`tailcat-remote: ${warnings.at(-1)}`);
       return;
     }
-    const { version: _version, updatedAt: _updatedAt, sidebarEntry, ...rest } = document;
+    const { version: _version, updatedAt: _updatedAt, sidebarEntry, derpMapUrl, ...rest } = document;
     if (typeof sidebarEntry === 'boolean') value.sidebarEntry = sidebarEntry;
     else if (sidebarEntry !== undefined) warnings.push('Ignored a non-boolean sidebarEntry preference.');
+    if (typeof derpMapUrl === 'string') {
+      try {
+        value.derpMapUrl = normalizeDerpMapUrl(derpMapUrl);
+      } catch (error) {
+        warnings.push(`Ignored an invalid derpMapUrl preference: ${messageOf(error)}`);
+      }
+    } else if (derpMapUrl !== undefined) {
+      warnings.push('Ignored a non-string derpMapUrl preference.');
+    }
     unknown = rest;
     updatedAt = typeof document.updatedAt === 'string' ? document.updatedAt : null;
     if (warnings.length > 0) logger?.warn(`tailcat-remote: ${warnings.join(' ')}`);
@@ -79,10 +91,34 @@ export function createPreferenceStore(options = {}) {
     if (typeof enabled !== 'boolean') {
       throw new RemoteAccessError('invalid-preference', 'sidebarEntry must be a boolean.', 400);
     }
-    const next = { ...value, sidebarEntry: enabled };
+    return persist({ ...value, sidebarEntry: enabled });
+  }
+
+  /**
+   * Persist the optional DERP map URL. An empty string clears the panel
+   * override and makes the Host fall back to the profile config. This never
+   * rotates the tailcat key; it only changes the map the next start reads.
+   * @param {unknown} mapUrl - absolute HTTP(S) URL, or an empty string.
+   * @returns {ReturnType<typeof snapshot>} the persisted preferences.
+   * @throws {RemoteAccessError} when the URL or the write is invalid.
+   */
+  function setDerpMapUrl(mapUrl) {
+    if (typeof mapUrl !== 'string') {
+      throw new RemoteAccessError('invalid-derp-map-url', 'The DERP map URL must be a string.', 400);
+    }
+    const normalized = normalizeDerpMapUrl(mapUrl);
+    if (normalized === value.derpMapUrl) return snapshot();
+    return persist({ ...value, derpMapUrl: normalized });
+  }
+
+  /**
+   * @param {{ sidebarEntry: boolean, derpMapUrl: string }} next - complete preference value.
+   * @returns {ReturnType<typeof snapshot>} the persisted preferences.
+   */
+  function persist(next) {
     const document = {
       ...unknown,
-      version: 1,
+      version: PREFERENCE_VERSION,
       ...next,
       updatedAt: new Date().toISOString(),
     };
@@ -101,7 +137,7 @@ export function createPreferenceStore(options = {}) {
     return snapshot();
   }
 
-  /** @returns {{ sidebarEntry: boolean, file: string, updatedAt: string | null, warnings: string[] }} */
+  /** @returns {{ sidebarEntry: boolean, derpMapUrl: string, file: string, updatedAt: string | null, warnings: string[] }} */
   function snapshot() {
     return {
       ...value,
@@ -111,7 +147,7 @@ export function createPreferenceStore(options = {}) {
     };
   }
 
-  return { file, setSidebarEntry, reload: load, snapshot };
+  return { file, setSidebarEntry, setDerpMapUrl, reload: load, snapshot };
 }
 
 function messageOf(error) {

@@ -257,6 +257,7 @@ window.__ModuleLoader__.load({
       rotateConfirm: '确认，立即更换',
       cancel: '取消',
       rotateHint: '旧的 tailcat 密钥会被覆盖，隧道重新启动，旧地址立即失效。',
+      rotateCustomMapHint: '当前使用自定义 map：更换地址会按这份 map 重新选择 region，并覆盖保存密钥；只想换中继不要点这里。',
       rotateCaveat: '更换 tailcat 地址不会让已持有 DSH 浏览器会话凭据的浏览器退出登录；这些凭据到期或从浏览器会话记录中移除后才失效。',
       rotateDisconnect: '如果你正通过 tailcat 打开本页，更换、停止或保存设备列表都会断开当前页面；请在本机页面操作，或用新地址重新连接。',
       qrUnavailable: '二维码生成失败，请直接复制上方地址。',
@@ -276,6 +277,23 @@ window.__ModuleLoader__.load({
       openLocal: '打开本地地址',
       localUrlHint: '隧道建立后，这个地址会走一次正常的 DSH 登录流程，之后沿用浏览器会话 Cookie。',
       qrHint: '扫描二维码把地址带到客户端设备。',
+      qrCustomMapHint: '自定义 map 已启用：二维码只包含地址；客户端还需要设置 TAILCAT_DERPMAP_URL。',
+      relayTitle: '中继来源',
+      relaySubtitle: '默认使用 tailcat 官方中继。填写自定义 DERP map 后，插件按 map 选择中继；留空则保持原行为。',
+      relayLabel: '自定义 DERP map URL（可选）',
+      relayPlaceholder: 'https://…/derpmap.json',
+      relaySave: '保存并应用',
+      relayReset: '撤销修改',
+      relaySaved: '中继 map 已保存；没有重新生成 tailcat 地址。',
+      relayBusy: '正在应用中继 map…',
+      relayStableHint: '保存会重启隧道（若在运行）以读取新 map，但不会更换 tailcat 地址；稳定密钥模式下已配对设备继续使用原地址。',
+      relayEphemeralHint: '保存会重启隧道；当前是临时密钥，重启后地址会变化。',
+      relayRegionHint: '自定义 map 必须包含当前密钥的中继区域（见下方诊断），否则 tailcat 无法建立隧道；插件会恢复上一个 map。',
+      relayClientLabel: '客户端需要同一个 map',
+      relayClientHint: '自定义 map 下，二维码和地址只包含短地址；客户端还要设置上面的环境变量，或使用 --derpmap-url。',
+      relayFromConfig: '当前值来自 profile 配置；在面板留空会继续使用配置值。',
+      relayOfficial: '官方',
+      relayInsecure: '这个 URL 使用 HTTP，map 内容可能被篡改；请只在可信网络中使用。',
       installHint: '插件可以自动安装 tailcat；如果自动安装不可用，也可以从 GitHub Release 手动安装并设置 binaryPath。',
       securityTitle: '安全',
       allowOffTitle: '地址就是唯一的钥匙',
@@ -299,6 +317,7 @@ window.__ModuleLoader__.load({
       diagVersion: 'tailcat 版本',
       diagBinary: '可执行文件',
       diagRegion: '中继区域',
+      diagDerpMap: '中继 map',
       diagRestarts: '自动重启',
       diagDoor: '门',
       diagTarget: '转发目标',
@@ -398,6 +417,7 @@ window.__ModuleLoader__.load({
       rotateConfirm: 'Yes, rotate now',
       cancel: 'Cancel',
       rotateHint: 'The saved tailcat key is replaced, the tunnel restarts, and the old address stops working immediately.',
+      rotateCustomMapHint: 'A custom map is active: rotating picks a new region from that map and replaces the saved key; do not use it just to change relays.',
       rotateCaveat: 'Rotating the tailcat address does not sign out browsers that already hold a DSH session cookie. Those credentials end when they expire or are removed from the browser-session record.',
       rotateDisconnect: 'If this page is open through tailcat, rotating, stopping, or saving the device list drops the current connection. Use the page on the Host, then reconnect with the new address.',
       qrUnavailable: 'The QR code could not be generated; copy the address above instead.',
@@ -417,6 +437,23 @@ window.__ModuleLoader__.load({
       openLocal: 'Open local URL',
       localUrlHint: 'Once the tunnel is up, this URL offers the normal DSH login flow once, then keeps the session cookie.',
       qrHint: 'Scan the QR code to move the address to the client device.',
+      qrCustomMapHint: 'Custom map enabled: the QR code only carries the address; clients still need TAILCAT_DERPMAP_URL.',
+      relayTitle: 'Relay source',
+      relaySubtitle: "Uses tailcat's official relays by default. Set a custom DERP map to choose relays from it; leave it empty to keep the current behavior.",
+      relayLabel: 'Custom DERP map URL (optional)',
+      relayPlaceholder: 'https://…/derpmap.json',
+      relaySave: 'Save and apply',
+      relayReset: 'Reset changes',
+      relaySaved: 'Relay map saved; the tailcat address was not regenerated.',
+      relayBusy: 'Applying the relay map…',
+      relayStableHint: 'Saving restarts a running tunnel to read the new map, but does not rotate the tailcat address; with the stable key, paired devices keep the same address.',
+      relayEphemeralHint: 'Saving restarts the tunnel; the current key is ephemeral, so the address changes on restart.',
+      relayRegionHint: "The custom map must contain the saved key's relay region (see diagnostics), or tailcat cannot establish the tunnel; the plugin restores the previous map.",
+      relayClientLabel: 'Clients need the same map',
+      relayClientHint: 'With a custom map, the QR code and address only carry the short address; clients must also set the environment variable above, or pass --derpmap-url.',
+      relayFromConfig: 'This value comes from the profile config; leaving the panel empty keeps using it.',
+      relayOfficial: 'Official',
+      relayInsecure: 'This URL uses HTTP, so the map can be tampered with; use it only on a trusted network.',
       installHint: 'The plugin can install tailcat automatically. If that is unavailable, install it from the GitHub release and set binaryPath.',
       securityTitle: 'Security',
       allowOffTitle: 'The address is the only key',
@@ -440,6 +477,7 @@ window.__ModuleLoader__.load({
       diagVersion: 'tailcat version',
       diagBinary: 'Executable',
       diagRegion: 'Relay region',
+      diagDerpMap: 'Relay map',
       diagRestarts: 'Auto-restarts',
       diagDoor: 'Door',
       diagTarget: 'Forward target',
@@ -596,6 +634,9 @@ window.__ModuleLoader__.load({
       .tcr-address { font-size: 13.5px; line-height: 1.65; letter-spacing: .01em; }
       .tcr-label { display: block; font-size: 12px; font-weight: 500; color: var(--dsw-alias-label-secondary); margin: 0 0 6px; }
       .tcr-textarea { width: 100%; box-sizing: border-box; min-height: 92px; resize: vertical; border-radius: 10px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-primary); padding: 10px 12px; font: inherit; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12.5px; line-height: 1.6; }
+      .tcr-input { width: 100%; box-sizing: border-box; border-radius: 10px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-primary); padding: 9px 12px; font: inherit; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12.5px; line-height: 1.5; }
+      .tcr-input:focus { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 1px; }
+      .tcr-input:disabled { opacity: .55; }
       .tcr-textarea:focus { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 1px; }
       .tcr-alert { border-radius: 10px; padding: 12px 14px; border: 1px solid var(--dsw-alias-border-l3); background: var(--dsw-alias-bg-layer-2); font-size: 13px; line-height: 1.6; }
       .tcr-alert-danger { border-color: color-mix(in srgb, var(--dsw-alias-state-error-primary) 35%, var(--dsw-alias-border-l3)); background: color-mix(in srgb, var(--dsw-alias-state-error-primary) 9%, var(--dsw-alias-bg-layer-1)); }
@@ -945,6 +986,8 @@ window.__ModuleLoader__.load({
       const [rotateArmed, setRotateArmed] = useState(false);
       const [draft, setDraft] = useState('');
       const [devicesDirty, setDevicesDirty] = useState(false);
+      const [relayDraft, setRelayDraft] = useState('');
+      const [relayDirty, setRelayDirty] = useState(false);
       const [localNotice, setLocalNotice] = useState(null);
 
       const displayedNotice = localNotice ?? notice;
@@ -970,6 +1013,11 @@ window.__ModuleLoader__.load({
         setDraft((snapshot.devices.allow ?? []).join('\n'));
       }, [snapshot, devicesDirty]);
 
+      useEffect(() => {
+        if (!snapshot || relayDirty) return;
+        setRelayDraft(snapshot.relay?.mapUrl ?? '');
+      }, [snapshot, relayDirty]);
+
       const tailcat = snapshot?.tailcat;
       const phase = tailcat?.phase ?? 'stopped';
       const desktop = snapshot?.surface?.profile === 'desktop';
@@ -980,6 +1028,15 @@ window.__ModuleLoader__.load({
             ? 'Web'
             : snapshot?.surface?.profile ?? t('unknown');
       const pairing = snapshot?.pairing ?? null;
+      const relay = {
+        mapUrl: snapshot?.relay?.mapUrl ?? '',
+        custom: snapshot?.relay?.custom === true || (snapshot?.relay?.mapUrl ?? '') !== '',
+        source: snapshot?.relay?.source ?? 'default',
+        insecure: snapshot?.relay?.insecure === true,
+        clientEnv:
+          snapshot?.relay?.clientEnv ??
+          ((snapshot?.relay?.mapUrl ?? '') === '' ? '' : `TAILCAT_DERPMAP_URL=${snapshot.relay.mapUrl}`),
+      };
       const busyKey =
         busy === 'start'
           ? 'busyStart'
@@ -991,9 +1048,11 @@ window.__ModuleLoader__.load({
                 ? 'busyRotate'
                 : busy === 'devices'
                   ? 'busySave'
-                  : busy === 'install'
-                    ? 'installBusy'
-                    : null;
+                  : busy === 'derpMap'
+                    ? 'relayBusy'
+                    : busy === 'install'
+                      ? 'installBusy'
+                      : null;
 
       const reportCopy = (text, ok) => setLocalNotice({ kind: ok ? 'ok' : 'error', text });
 
@@ -1096,6 +1155,16 @@ window.__ModuleLoader__.load({
           .filter((line) => line.length > 0 && !line.startsWith('#'));
         const ok = await act('devices', { allow }, 'devicesSaved');
         if (ok) setDevicesDirty(false);
+      };
+
+      const saveRelay = async () => {
+        const ok = await act('derpMap', { derpMapUrl: relayDraft.trim() }, 'relaySaved');
+        if (ok) setRelayDirty(false);
+      };
+
+      const resetRelay = () => {
+        setRelayDraft(relay.mapUrl);
+        setRelayDirty(false);
       };
 
       const rotate = async () => {
@@ -1288,6 +1357,7 @@ window.__ModuleLoader__.load({
                       ? h(QrCode, { matrix: pairing.qr, t })
                       : h('p', { className: 'tcr-hint', style: { marginTop: 0 } }, t('qrUnavailable')),
                     h('div', { className: 'tcr-hint', style: { marginTop: 0 } }, t('qrHint')),
+                    relay.custom ? h('div', { className: 'tcr-hint', style: { marginTop: 0 } }, t('qrCustomMapHint')) : null,
                   )
                 : null,
               h('label', { className: 'tcr-label', style: { marginTop: 16 } }, t('openLocal')),
@@ -1305,6 +1375,55 @@ window.__ModuleLoader__.load({
               h('p', { className: 'tcr-hint' }, t('localUrlHint')),
             )
           : null,
+
+        h(
+          Card,
+          { title: t('relayTitle'), subtitle: t('relaySubtitle') },
+          h('label', { className: 'tcr-label' }, t('relayLabel')),
+          h('input', {
+            className: 'tcr-input',
+            type: 'text',
+            inputMode: 'url',
+            autoComplete: 'off',
+            spellCheck: false,
+            'aria-label': t('relayLabel'),
+            value: relayDraft,
+            placeholder: t('relayPlaceholder'),
+            disabled: Boolean(busy),
+            onChange: (event) => {
+              setRelayDraft(event.target.value);
+              setRelayDirty(true);
+            },
+          }),
+          relay.insecure ? h(Alert, { tone: 'warn' }, t('relayInsecure')) : null,
+          relay.source === 'config' ? h('p', { className: 'tcr-hint' }, t('relayFromConfig')) : null,
+          h(
+            'div',
+            { className: 'tcr-actions' },
+            h(
+              Button,
+              { variant: 'primary', disabled: Boolean(busy) || !relayDirty, onClick: () => void saveRelay() },
+              busy === 'derpMap' ? t('relayBusy') : t('relaySave'),
+            ),
+            h(Button, { variant: 'ghost', disabled: Boolean(busy) || !relayDirty, onClick: resetRelay }, t('relayReset')),
+          ),
+          h('p', { className: 'tcr-hint' }, tailcat.keyMode === 'ephemeral' ? t('relayEphemeralHint') : t('relayStableHint')),
+          h('p', { className: 'tcr-hint' }, t('relayRegionHint')),
+          relay.custom
+            ? h(
+                'div',
+                { style: { marginTop: 16 } },
+                h('p', { className: 'tcr-label' }, t('relayClientLabel')),
+                h(
+                  'div',
+                  { className: 'tcr-code' },
+                  h('span', { className: 'tcr-code-text' }, relay.clientEnv),
+                  h(CopyButton, { text: relay.clientEnv, t, onResult: reportCopy }),
+                ),
+                h('p', { className: 'tcr-hint' }, t('relayClientHint')),
+              )
+            : null,
+        ),
 
         h(
           Card,
@@ -1337,6 +1456,7 @@ window.__ModuleLoader__.load({
           h('div', { style: { marginTop: 20, paddingTop: 16, borderTop: '1px dashed var(--dsw-alias-border-l3)' } },
             h('p', { className: 'tcr-card-title', style: { fontSize: 14 } }, t('rotate')),
             h('p', { className: 'tcr-hint' }, t('rotateHint')),
+            relay.custom ? h('p', { className: 'tcr-hint' }, t('rotateCustomMapHint')) : null,
             h(
               'div',
               { className: 'tcr-actions' },
@@ -1388,6 +1508,7 @@ window.__ModuleLoader__.load({
             h(Row, { label: t('diagBinarySource') }, sourceLabel),
             h(Row, { label: t('diagInstallSource') }, installer?.installed ? `${t('sourceManaged')} · ${installer.installedVersion ?? t('unknown')}` : systemFound ? `${t('sourcePath')} · ${system.version ?? t('unknown')}` : t('sourceUnavailable')),
             h(Row, { label: t('diagRegion') }, tailcat.region ? `${tailcat.region.name} (${tailcat.region.id})` : t('unknown')),
+            h(Row, { label: t('diagDerpMap') }, relay.custom ? h('span', { className: 'tcr-mono' }, relay.mapUrl) : t('relayOfficial')),
             h(Row, { label: t('diagRestarts') }, String(tailcat.restarts ?? 0)),
             h(Row, { label: t('diagDoor') }, snapshot.door.mode === 'socket' ? `${t('modeSocket')} · ${snapshot.door.socketPath}` : `${t('modeTcp')} · 127.0.0.1:${snapshot.door.port}`),
             h(Row, { label: t('diagTarget') }, snapshot.door.target ? `${snapshot.door.target.host}:${snapshot.door.target.port}` : t('unknown')),

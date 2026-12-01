@@ -29,11 +29,12 @@ function writeDocument(dir, document) {
   fs.writeFileSync(path.join(dir, 'preferences.json'), typeof document === 'string' ? document : JSON.stringify(document));
 }
 
-test('the defaults keep the sidebar shortcut on', () => {
+test('the defaults keep the sidebar shortcut on and the DERP map unset', () => {
   withTempDir((dir) => {
     const store = createPreferenceStore({ dir });
 
     assert.equal(store.snapshot().sidebarEntry, true, 'a profile with no preferences file still gets the fast path');
+    assert.equal(store.snapshot().derpMapUrl, '', 'no panel override means the config or tailcat default applies');
     assert.equal(store.snapshot().file, path.join(dir, 'preferences.json'));
     assert.deepEqual(store.snapshot().warnings, []);
   });
@@ -50,6 +51,54 @@ test('turning the switch off survives a reload', () => {
     assert.equal(document.version, 1);
     assert.equal(document.sidebarEntry, false);
     assert.equal(typeof document.updatedAt, 'string');
+  });
+});
+
+test('a custom DERP map URL survives a reload and is trimmed', () => {
+  withTempDir((dir) => {
+    const store = createPreferenceStore({ dir });
+    store.setDerpMapUrl('  https://relay.example/derpmap.json  ');
+
+    const reopened = createPreferenceStore({ dir });
+    assert.equal(reopened.snapshot().derpMapUrl, 'https://relay.example/derpmap.json');
+
+    const document = JSON.parse(fs.readFileSync(reopened.file, 'utf8'));
+    assert.equal(document.derpMapUrl, 'https://relay.example/derpmap.json');
+    assert.equal(document.sidebarEntry, true, 'saving one preference keeps the other');
+  });
+});
+
+test('an empty DERP map URL clears the panel override', () => {
+  withTempDir((dir) => {
+    const store = createPreferenceStore({ dir });
+    store.setDerpMapUrl('https://relay.example/derpmap.json');
+    store.setDerpMapUrl('   ');
+
+    assert.equal(store.snapshot().derpMapUrl, '');
+  });
+});
+
+test('the writer rejects a malformed DERP map URL without changing the stored value', () => {
+  withTempDir((dir) => {
+    const store = createPreferenceStore({ dir });
+    store.setDerpMapUrl('https://relay.example/derpmap.json');
+
+    assert.throws(() => store.setDerpMapUrl('file:///tmp/derpmap.json'), /http:\/\/ or https:\/\//);
+    assert.throws(() => store.setDerpMapUrl(undefined), /must be a string/);
+    assert.equal(store.snapshot().derpMapUrl, 'https://relay.example/derpmap.json');
+  });
+});
+
+test('a malformed persisted DERP map URL is ignored with a warning', () => {
+  withTempDir((dir) => {
+    writeDocument(dir, { sidebarEntry: true, derpMapUrl: 'file:///tmp/derpmap.json' });
+
+    const warnings = [];
+    const store = createPreferenceStore({ dir, logger: { warn: (...args) => warnings.push(args.join(' ')) } });
+
+    assert.equal(store.snapshot().derpMapUrl, '', 'the fallback is the profile config or tailcat default');
+    assert.match(store.snapshot().warnings.join(' '), /invalid derpMapUrl/);
+    assert.equal(warnings.length, 1);
   });
 });
 
