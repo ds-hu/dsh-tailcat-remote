@@ -111,6 +111,7 @@ function settingsRemote({ running = true, online = [] } = {}) {
   const calls = { restarts: 0, waits: [], warnings: [] };
   const answers = [...online];
   const remote = Object.assign(Object.create(RemoteAccess.prototype), {
+    ctx: { webServer: { port: 3080 } },
     config: resolveConfig({}),
     preferences,
     logger: { warn: (line) => calls.warnings.push(line) },
@@ -186,6 +187,20 @@ test('a region-only change is saved without restarting', async () => {
     await remote.saveSettings({ regionMode: 'explicit', regionValue: '304' });
     assert.equal(calls.restarts, 0);
     assert.equal(remote.effectiveSettings().regionMode, 'explicit');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('an extra mapping cannot bypass the DSH door', async () => {
+  const { remote, calls, dir } = settingsRemote({ running: false });
+  try {
+    await assert.rejects(remote.saveSettings({ extraTargets: ['8080:127.0.0.1:3080'] }), (error) => {
+      assert.equal(error.code, 'invalid-settings');
+      assert.equal(error.status, 400);
+      return true;
+    });
+    assert.equal(calls.restarts, 0);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

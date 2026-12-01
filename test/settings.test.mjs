@@ -5,7 +5,6 @@ import {
   effectiveSettings,
   mergeSettings,
   normalizeSettingsPatch,
-  settingsChangeAddress,
   settingsNeedRestart,
   settingsSources,
   validateEffectiveSettings,
@@ -57,12 +56,14 @@ test('relationships that cannot be checked per field are rejected', () => {
     () => validateEffectiveSettings(effectiveSettings(config, { extraTargets: ['13080:localhost:8080'] }), config.port),
     /already used/,
   );
+  assert.throws(
+    () => validateEffectiveSettings(effectiveSettings(config, { extraTargets: ['8080:127.0.0.1:3080'] }), config.port, 3080),
+    /Web listener/,
+  );
 });
 
-test('restart and address impact are explicit', () => {
+test('restart impact is explicit', () => {
   const before = effectiveSettings(resolveConfig({}), {});
   assert.equal(settingsNeedRestart(before, { ...before, fullAddress: true }), true);
-  assert.equal(settingsChangeAddress(before, { ...before, fullAddress: true }), true);
   assert.equal(settingsNeedRestart(before, { ...before, regionMode: 'explicit', regionValue: '304' }), false);
-  assert.equal(settingsChangeAddress(before, { ...before, autoStart: false }), false);
 });

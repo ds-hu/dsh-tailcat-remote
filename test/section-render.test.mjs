@@ -277,7 +277,7 @@ test('the overview renders the console, wire and pairing without a card stack', 
   const view = await renderSection(okResponse(snapshot));
 
   assert.ok(view.text.includes('远程访问'), 'the section carries its heading');
-  assert.ok(view.classNames.includes('tcr-statusbar'), 'the live status strip renders');
+  assert.equal(view.classNames.includes('tcr-statusbar'), false, 'the overview does not duplicate the wire status');
   assert.ok(view.classNames.includes('tcr-console'), 'the console groups the channels and pages');
   assert.ok(view.classNames.includes('tcr-channels'), 'the channel navigation renders');
   assert.equal(view.classNames.filter((name) => name === 'tcr-channel').length, 6, 'six channels are present');
@@ -302,7 +302,6 @@ test('the tunnel page exposes key mode, key name, port and extra mappings', asyn
   assert.ok(view.text.includes('保存密钥名称'));
   assert.ok(view.text.includes('虚拟端口'));
   assert.ok(view.text.includes('额外端口'));
-  assert.ok(view.text.includes('配置文件'), 'each field says whether the profile or the panel supplied it');
   assert.ok(view.classNames.includes('tcr-sheet'), 'settings live on one sheet, not a card pile');
   assert.ok(view.classNames.includes('tcr-savebar'), 'the page has one save bar');
 });

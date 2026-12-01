@@ -178,7 +178,7 @@
 
 `tailcat.binary.source` 的取值：`managed`（受管安装）、`path`（PATH 或常见安装位置）、`config`（显式 `binaryPath`）。
 
-`settings` 是面板与 profile 配置合并后的 tailcat 运行设置。`sources[key]` 为 `"panel"` 表示面板保存了该字段的覆盖，`"config"` 表示仍跟随部署配置；面板据此在字段旁标注来源，避免把策略值误当成默认值。`extraTargets` 是规范化的 `virtual:target` 列表。
+`settings` 是面板与 profile 配置合并后的 tailcat 运行设置。`sources[key]` 为 `"panel"` 表示面板保存了该字段的覆盖，`"config"` 表示仍跟随部署配置；面板只在字段旁标记 `面板覆盖`，未标记的字段继续跟随配置，避免把策略值误当成默认值。`extraTargets` 是规范化的 `virtual:target` 列表。
 
 `relay` 是面板看到的有效中继来源：`mapUrl` 为空表示 tailcat 官方 map；非空时 `source` 为 `"panel"`（面板偏好）或 `"config"`（profile 配置兜底），`custom` 等价于 `mapUrl !== ""`。`insecure` 在 URL 为 `http://` 时为 `true`；`clientEnv` 是给客户端的 `TAILCAT_DERPMAP_URL` 赋值。`fullAddress` 为 `true` 时 tailcat 打印内嵌 DERP 节点的完整地址，`needsClientMap` 为 `false`，`clientEnv` 为空——客户端不需要 map。`config` 视图只保留 `customDerpMap` 布尔值，不把部署配置的 URL 混进面板运行状态。
 

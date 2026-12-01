@@ -31,10 +31,10 @@ try {
   if ((await tabs.count()) !== 6) {
     throw new Error(`expected six settings channels, got ${await tabs.count()}`);
   }
-  await page.locator('.tcr-statusbar').first().waitFor({ timeout: 10_000 });
+  await page.locator('.tcr-console').first().waitFor({ timeout: 10_000 });
 
   await page.waitForTimeout(2_000);
-  await page.screenshot({ path: path.join(outDir, '01-pairing.png') });
+  await settingsDialog(page).screenshot({ path: path.join(outDir, '01-pairing.png') });
 
   const qrToggle = page.getByRole('button', { name: LABELS.showQr, exact: true }).first();
   if ((await qrToggle.count()) > 0) {
@@ -55,7 +55,17 @@ await page.getByRole('tab', { name: '安全', exact: true }).click();
 const security = settingsDialog(page).locator('.tcr-pagebody').first();
 await security.waitFor({ timeout: 10_000 });
 await page.waitForTimeout(500);
-await security.screenshot({ path: path.join(outDir, '02-security.png') });
+await settingsDialog(page).screenshot({ path: path.join(outDir, '02-security.png') });
+
+await page.getByRole('tab', { name: '隧道', exact: true }).click();
+await settingsDialog(page).locator('.tcr-pagebody').first().waitFor({ timeout: 10_000 });
+await page.waitForTimeout(400);
+await settingsDialog(page).screenshot({ path: path.join(outDir, '06-tunnel.png') });
+
+await page.getByRole('tab', { name: '中继', exact: true }).click();
+await settingsDialog(page).locator('.tcr-pagebody').first().waitFor({ timeout: 10_000 });
+await page.waitForTimeout(400);
+await settingsDialog(page).screenshot({ path: path.join(outDir, '07-relay.png') });
 
 // The optional sidebar row opens the same section as a main-area page; capture
 // that wider layout so the shortcut is documented by the screenshots too. The
@@ -63,7 +73,7 @@ await security.screenshot({ path: path.join(outDir, '02-security.png') });
 await openSidebarPage(page);
 await page.setViewportSize({ width: 1440, height: 1700 });
 await page.waitForTimeout(800);
-await page.screenshot({ path: path.join(outDir, '05-panel.png') });
+await page.locator('.tcr-page-inner').first().screenshot({ path: path.join(outDir, '05-panel.png') });
 console.log('sidebar page screenshot written');
 
 

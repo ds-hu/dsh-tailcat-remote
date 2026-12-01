@@ -32,9 +32,6 @@ const RESTART_FIELDS = Object.freeze([
   'extraTargets',
 ]);
 
-/** Address-changing fields deserve their own warning in the panel. */
-const ADDRESS_FIELDS = Object.freeze(['addressMode', 'keyName', 'psk', 'hybrid', 'fullAddress']);
-
 const CONTROL = /[\u0000-\u001f\u007f]/;
 
 /**
@@ -66,7 +63,7 @@ export function effectiveSettings(config, overrides = {}) {
     maxRestartAttempts,
     restartBaseDelayMs,
     restartMaxDelayMs,
-    extraTargets: normalizeServeTargets(pick('extraTargets') ?? [], config.port),
+    extraTargets: normalizeServeTargets(pick('extraTargets') ?? []),
   };
 }
 
@@ -130,9 +127,10 @@ export function mergeSettings(current, patch) {
  * Check the relationships that cannot be expressed per field.
  * @param {object} settings - effective settings.
  * @param {number} doorPort - reserved virtual Harness port.
+ * @param {number} [webPort] - Host Web listener port; extra mappings may not point at it.
  * @throws {RemoteAccessError} when a combination is impossible.
  */
-export function validateEffectiveSettings(settings, doorPort) {
+export function validateEffectiveSettings(settings, doorPort, webPort) {
   if (settings.hybrid && !settings.psk) {
     throw new RemoteAccessError('invalid-settings', 'The hybrid handshake requires the WireGuard pre-shared key.', 400);
   }
@@ -143,6 +141,33 @@ export function validateEffectiveSettings(settings, doorPort) {
     throw new RemoteAccessError('invalid-settings', 'The restart base delay cannot be larger than the maximum delay.', 400);
   }
   normalizeServeTargets(settings.extraTargets, doorPort);
+  if (Number.isInteger(webPort)) assertExtraTargetsDoNotBypassDoor(settings.extraTargets, webPort);
+}
+
+/**
+ * The extra mappings must not point straight at the DSH Web listener: doing so
+ * would bypass the door's remote-authority and cookie handling. Loopback
+ * aliases are rejected because all of them reach the same listener.
+ * @param {string[]} targets - canonical mappings.
+ * @param {number} webPort - the Host Web listener port.
+ * @throws {RemoteAccessError} when a mapping targets the raw Web listener.
+ */
+function assertExtraTargetsDoNotBypassDoor(targets, webPort) {
+  const loopback = new Set(['localhost', '127.0.0.1', '[::1]', '[::]', '0.0.0.0']);
+  for (const mapping of targets) {
+    const target = mapping.slice(mapping.indexOf(':') + 1);
+    if (target.startsWith('unix:')) continue;
+    const split = target.lastIndexOf(':');
+    const host = target.slice(0, split);
+    const port = Number(target.slice(split + 1));
+    if (port === webPort && loopback.has(host)) {
+      throw new RemoteAccessError(
+        'invalid-settings',
+        'An extra port cannot target the DSH Web listener; use the Harness door (port 13080) instead.',
+        400,
+      );
+    }
+  }
 }
 
 /**
@@ -152,15 +177,6 @@ export function validateEffectiveSettings(settings, doorPort) {
  */
 export function settingsNeedRestart(before, after) {
   return RESTART_FIELDS.some((key) => !same(before[key], after[key]));
-}
-
-/**
- * @param {object} before - effective settings before a save.
- * @param {object} after - effective settings after a save.
- * @returns {boolean} whether the tailcat address may change.
- */
-export function settingsChangeAddress(before, after) {
-  return ADDRESS_FIELDS.some((key) => !same(before[key], after[key]));
 }
 
 /**

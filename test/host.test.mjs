@@ -147,7 +147,6 @@ test('the panel exposes the tailcat server settings through one validated action
   const settings = read('src/settings.js');
   assert.match(settings, /SETTING_KEYS/);
   assert.match(settings, /extraTargets/);
-  assert.match(settings, /settingsChangeAddress/);
 
   const client = read('client.js');
   assert.match(client, /navOverview/);

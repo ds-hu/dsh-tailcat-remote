@@ -388,6 +388,7 @@ window.__ModuleLoader__.load({
       never: '从未',
       unknown: '未知',
       settingsNav: '配置页面',
+      settingsLegend: '带「面板覆盖」标记的字段会覆盖配置文件；未标记的字段继续跟随配置文件。',
       navOverview: '概览',
       navTunnel: '隧道',
       navRelay: '中继',
@@ -406,7 +407,6 @@ window.__ModuleLoader__.load({
       pageAutomationSubtitle: '启动、重启与侧栏入口。',
       pageDiagnosticsTitle: '状态与诊断',
       pageDiagnosticsSubtitle: '只读的运行状态、最近连接与故障信息。',
-      fromConfig: '配置文件',
       fromPanel: '面板覆盖',
       savePage: '保存更改',
       resetPage: '撤销',
@@ -459,6 +459,7 @@ window.__ModuleLoader__.load({
       securityAllowHint: '每行一个 nodekey。留空表示地址就是唯一凭据。',
       securityDevicesSave: '保存白名单',
       securityDevicesReset: '撤销',
+      securityCredentials: '凭据与日志',
       securityPsk: '预共享密钥',
       securityPskHint: '关闭会缩短地址，但降低安全性，只用于兼容 tailcat 0.5.0 及更早客户端。',
       securityHybrid: '混合后量子握手',
@@ -478,7 +479,6 @@ window.__ModuleLoader__.load({
       automationSidebarHint: '关闭后只保留「设置 → 远程访问」，刷新页面生效。',
       automationNote: '重启策略立即生效；自动启动在下次 Host 启动时生效。',
       diagPreferences: '偏好文件',
-      diagSettingsSource: '设置来源',
       diagFullAddress: '地址格式',
       diagExtraTargets: '额外端口',
       diagNone: '无',
@@ -655,6 +655,7 @@ window.__ModuleLoader__.load({
       never: 'never',
       unknown: 'unknown',
       settingsNav: 'Settings pages',
+      settingsLegend: 'Fields marked Panel override replace the profile config; unmarked fields keep following it.',
       navOverview: 'Overview',
       navTunnel: 'Tunnel',
       navRelay: 'Relay',
@@ -673,7 +674,6 @@ window.__ModuleLoader__.load({
       pageAutomationSubtitle: 'Startup, restart policy, and the sidebar entry.',
       pageDiagnosticsTitle: 'Status and diagnostics',
       pageDiagnosticsSubtitle: 'Read-only runtime state, recent connections, and failures.',
-      fromConfig: 'Profile config',
       fromPanel: 'Panel override',
       savePage: 'Save changes',
       resetPage: 'Reset',
@@ -726,6 +726,7 @@ window.__ModuleLoader__.load({
       securityAllowHint: 'One nodekey per line. Empty means the address is the only credential.',
       securityDevicesSave: 'Save allow-list',
       securityDevicesReset: 'Reset',
+      securityCredentials: 'Credentials and logs',
       securityPsk: 'Pre-shared key',
       securityPskHint: 'Turning it off shortens the address but weakens security; use it only for tailcat 0.5.0 and older clients.',
       securityHybrid: 'Hybrid post-quantum handshake',
@@ -745,7 +746,6 @@ window.__ModuleLoader__.load({
       automationSidebarHint: 'Off keeps only Settings → Remote Access; reload the page to apply.',
       automationNote: 'The restart policy applies immediately; auto-start applies the next time the Host starts.',
       diagPreferences: 'Preferences file',
-      diagSettingsSource: 'Settings source',
       diagFullAddress: 'Address format',
       diagExtraTargets: 'Extra ports',
       diagNone: 'none',
@@ -803,6 +803,7 @@ window.__ModuleLoader__.load({
       .tcr-status-address { min-width: 0; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; font-size: 11px; color: var(--dsw-alias-label-tertiary); }
       .tcr-status-actions { display: flex; align-items: center; gap: 6px; margin-left: auto; }
 
+      .tcr-legend { margin: -2px 0 0; font-size: 11.5px; line-height: 1.55; color: var(--dsw-alias-label-tertiary); }
       .tcr-console { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
       .tcr-channels { display: flex; gap: 2px; align-items: stretch; overflow-x: auto; scrollbar-width: thin; border-bottom: 1px solid var(--dsw-alias-border-l3); }
       .tcr-channel { appearance: none; display: inline-flex; align-items: center; gap: 7px; flex: 0 0 auto; margin: 0; padding: 9px 10px 8px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--dsw-alias-label-tertiary); font: inherit; font-size: 12.5px; line-height: 1.2; cursor: pointer; white-space: nowrap; }
@@ -1371,7 +1372,7 @@ window.__ModuleLoader__.load({
     }
 
     /** @param {object} props - live state strip above the pages. */
-    function StatusBar({ phase, region, t, busy, act, reload }) {
+    function StatusBar({ phase, region, t, busy, act, reload, showActions = true }) {
       const state =
         phase === 'online'
           ? 'online'
@@ -1386,14 +1387,16 @@ window.__ModuleLoader__.load({
         h('span', { className: 'tcr-status-dot', 'aria-hidden': 'true' }),
         h('span', { className: 'tcr-status-phase', role: 'status', 'aria-live': 'polite' }, t(PHASE_KEY[phase] ?? 'statusUnknown')),
         region ? h('span', { className: 'tcr-status-meta' }, `${region.name} · ${region.id}`) : null,
-        h(
-          'div',
-          { className: 'tcr-status-actions' },
-          phase === 'stopped' || phase === 'error'
-            ? h(Button, { variant: 'primary', disabled: Boolean(busy), onClick: () => void act('start', {}, 'noticeStarted') }, t('start'))
-            : h(Button, { disabled: Boolean(busy), onClick: () => void act('stop', {}, 'noticeStopped') }, t('stop')),
-          h(Button, { variant: 'ghost', disabled: Boolean(busy), onClick: () => void reload() }, t('refresh')),
-        ),
+        showActions
+          ? h(
+              'div',
+              { className: 'tcr-status-actions' },
+              phase === 'stopped' || phase === 'error'
+                ? h(Button, { variant: 'primary', disabled: Boolean(busy), onClick: () => void act('start', {}, 'noticeStarted') }, t('start'))
+                : h(Button, { disabled: Boolean(busy), onClick: () => void act('stop', {}, 'noticeStopped') }, t('stop')),
+              h(Button, { variant: 'ghost', disabled: Boolean(busy), onClick: () => void reload() }, t('refresh')),
+            )
+          : null,
       );
     }
 
@@ -1481,7 +1484,6 @@ window.__ModuleLoader__.load({
 
       const settings = draft ?? snapshot?.settings ?? {};
       const sources = settings.sources ?? {};
-      const dirtyKeys = Object.keys(dirty).filter((key) => dirty[key]);
       const pageFields = PAGE_FIELDS[page] ?? [];
       const pageDirty = pageFields.some((key) => dirty[key]) || (page === 'tunnel' && extraDirty);
       const busyKey =
@@ -1612,7 +1614,7 @@ window.__ModuleLoader__.load({
 
       const badgesFor = (key) => {
         const badges = [];
-        if (sources[key]) badges.push(h('span', { key: 'source', className: `tcr-badge${sources[key] === 'panel' ? ' tcr-badge-brand' : ''}` }, t(sources[key] === 'panel' ? 'fromPanel' : 'fromConfig')));
+        if (sources[key] === 'panel') badges.push(h('span', { key: 'source', className: 'tcr-badge tcr-badge-brand' }, t('fromPanel')));
         if (RESTART_SETTING_KEYS.has(key)) badges.push(h('span', { key: 'restart', className: 'tcr-badge' }, t('settingsRestartBadge')));
         if (ADDRESS_SETTING_KEYS.has(key)) badges.push(h('span', { key: 'address', className: 'tcr-badge tcr-badge-warn' }, t('settingsAddressBadge')));
         return badges.length > 0 ? badges : null;
@@ -1815,18 +1817,6 @@ window.__ModuleLoader__.load({
               ),
         );
 
-      const factsPanel = () =>
-        h(
-          'div',
-          { className: 'tcr-sheet' },
-          h(Row, { label: t('diagPhase') }, t(PHASE_KEY[phase] ?? 'statusUnknown')),
-          h(Row, { label: t('overviewKey') }, tailcat.keyMode === 'ephemeral' ? t('modeEphemeral') : t('modeStable')),
-          h(Row, { label: t('diagRegion') }, tailcat.region ? `${tailcat.region.name} (${tailcat.region.id})` : t('unknown')),
-          h(Row, { label: t('overviewRelay') }, relay.custom ? h('span', { className: 'tcr-mono' }, relay.mapUrl) : t('relayOfficial')),
-          h(Row, { label: t('overviewDoor') }, snapshot.door.mode === 'socket' ? `${t('modeSocket')} · ${snapshot.door.socketPath}` : `${t('modeTcp')} · 127.0.0.1:${snapshot.door.port}`),
-          h(Row, { label: t('diagVersion') }, tailcat.binary?.version ?? t('unknown')),
-        );
-
       const overviewPage = () =>
         h(
           'div',
@@ -1846,12 +1836,8 @@ window.__ModuleLoader__.load({
           tailcat.lastError && phase === 'error' && !binaryMissing
             ? h(Alert, { tone: 'danger', title: t('diagLastError') }, h('p', { className: 'tcr-mono' }, tailcat.lastError))
             : null,
-          !binaryMissing && systemFound && systemCompatible && !installer?.installed
-            ? h(Alert, { tone: 'info', title: t('installDetected') }, h('p', null, t('installDetectedBody', { version: system.version ?? t('unknown'), path: system.path })))
-            : null,
           installPanel(),
           pairingPanel(),
-          factsPanel(),
         );
 
       const tunnelPage = () =>
@@ -2041,7 +2027,7 @@ window.__ModuleLoader__.load({
               ),
               h('p', { className: 'tcr-field-hint' }, snapshot.devices.enforced ? t('allowOnBody', { count: snapshot.devices.count }) : t('allowOffBody')),
             ),
-            h('h4', { className: 'tcr-subhead' }, t('securityPsk')),
+            h('h4', { className: 'tcr-subhead' }, t('securityCredentials')),
             h(ToggleField, { label: t('securityPsk'), hint: t('securityPskHint'), checked: settings.psk, badges: badgesFor('psk'), onChange: (value) => setSetting('psk', value) }),
             h(ToggleField, { label: t('securityHybrid'), hint: t('securityHybridHint'), checked: settings.hybrid, disabled: !settings.psk, badges: badgesFor('hybrid'), onChange: (value) => setSetting('hybrid', value) }),
             h(ToggleField, { label: t('securityLog'), hint: t('securityLogHint'), checked: settings.logAccess, badges: badgesFor('logAccess'), onChange: (value) => setSetting('logAccess', value) }),
@@ -2067,7 +2053,7 @@ window.__ModuleLoader__.load({
             h(Field, { label: t('automationMaxDelay'), badges: badgesFor('restartMaxDelayMs') }, h(TextInput, { type: 'number', min: 1000, max: 600000, step: 1000, value: settings.restartMaxDelayMs, ariaLabel: t('automationMaxDelay'), onChange: (value) => setSetting('restartMaxDelayMs', Number(value)) })),
             h('p', { className: 'tcr-field-hint' }, t('automationNote')),
             h('h4', { className: 'tcr-subhead' }, t('automationSidebar')),
-            h(ToggleField, { label: t('automationSidebar'), hint: t('automationSidebarHint'), checked: snapshot.preferences?.sidebarEntry !== false, onChange: (value) => void setSidebarEntry(value) }),
+            h(ToggleField, { label: t('automationSidebar'), hint: t('automationSidebarHint'), checked: snapshot.preferences?.sidebarEntry !== false, disabled: Boolean(busy), onChange: (value) => void setSidebarEntry(value) }),
           ),
           h(SaveBar, { dirty: pageDirty, busy: busy === 'settings', onSave: () => void savePage(), onReset: resetPage, t }),
         );
@@ -2098,7 +2084,6 @@ window.__ModuleLoader__.load({
             h(Row, { label: t('diagTarget') }, snapshot.door.target ? `${snapshot.door.target.host}:${snapshot.door.target.port}` : t('unknown')),
             h(Row, { label: t('diagLastError') }, tailcat.lastError ?? t('never')),
             h(Row, { label: t('diagPreferences') }, h('span', { className: 'tcr-mono' }, snapshot.preferences?.file ?? t('unknown'))),
-            h(Row, { label: t('diagSettingsSource') }, dirtyKeys.length > 0 ? t('unsavedHint') : t('fromPanel')),
           ),
           tailcat.warnings?.length ? h('ul', { className: 'tcr-warning-list' }, tailcat.warnings.map((warning, index) => h('li', { key: index }, warning))) : null,
           h(
@@ -2155,10 +2140,11 @@ window.__ModuleLoader__.load({
         { className: 'tcr-section' },
         h('style', null, STYLE),
         heading,
-        h(StatusBar, { phase, region: tailcat.region, t, busy: anyBusy, act, reload }),
+        page === 'overview' ? null : h(StatusBar, { phase, region: tailcat.region, t, busy: anyBusy, act, reload }),
         error ? h(Alert, { tone: 'danger', title: t('unavailableTitle') }, h('p', null, t('unavailableBody')), h('p', { className: 'tcr-mono' }, error)) : null,
         displayedNotice ? h('div', { className: `tcr-notice ${displayedNotice.kind === 'ok' ? 'tcr-notice-ok' : 'tcr-notice-error'}`, role: 'status' }, displayedNotice.key ? t(displayedNotice.key) : displayedNotice.text) : null,
         busyKey ? h('div', { className: 'tcr-hint' }, h('span', { className: 'tcr-spinner', style: { display: 'inline-block', verticalAlign: 'middle', marginRight: 8 } }), t(busyKey)) : null,
+        page === 'tunnel' || page === 'relay' || page === 'security' || page === 'automation' ? h('p', { className: 'tcr-legend' }, t('settingsLegend')) : null,
         h('div', { className: 'tcr-console' }, h(SettingsNav, { page, setPage, t }), h('div', { className: 'tcr-pages' }, pages[page]())),
       );
     }

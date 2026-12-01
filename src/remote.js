@@ -130,7 +130,7 @@ export class RemoteAccess {
         if (Object.keys(patch).length > 0) {
           const normalized = normalizeSettingsPatch(patch);
           const next = resolveEffectiveSettings(this.config, mergeSettings(this.preferences.snapshot().settings, normalized));
-          validateEffectiveSettings(next, this.config.port);
+          validateEffectiveSettings(next, this.config.port, this.ctx.webServer?.port);
           this.preferences.setSettings(patch);
         }
       }
@@ -221,7 +221,7 @@ export class RemoteAccess {
       const normalized = normalizeSettingsPatch(patch);
       const nextOverrides = mergeSettings(previousOverrides, normalized);
       const after = resolveEffectiveSettings(this.config, nextOverrides);
-      validateEffectiveSettings(after, this.config.port);
+      validateEffectiveSettings(after, this.config.port, this.ctx.webServer?.port);
       if (JSON.stringify(before) === JSON.stringify(after)) return this.snapshot();
 
       this.preferences.setSettings(patch);

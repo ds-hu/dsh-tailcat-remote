@@ -138,7 +138,7 @@ sequenceDiagram
 | `hybrid` | `false` | 实验性混合后量子握手；必须同时开启 `psk`，且客户端要支持。面板可覆盖。 |
 | `fullAddress` | `false` | 打印内嵌 DERP 节点的完整地址；客户端不再需要 map。面板可覆盖。 |
 | `verbose` | `false` | 传 `--verbose`，stderr 更详细；诊断区显示尾部。面板可覆盖。 |
-| `extraTargets` | `[]` | 额外的 `virtual:target` 映射，例如 `8080:localhost:8080`、`8022:unix:/run/app.sock`；最多 32 条，不能复用 door 端口。面板的“隧道与身份”页逐行编辑。 |
+| `extraTargets` | `[]` | 额外的 `virtual:target` 映射，例如 `8080:localhost:8080`、`8022:unix:/run/app.sock`；最多 32 条，不能复用 door 端口，也不能回环指向 DSH Web 监听端口（会绕过 door）。面板的“隧道与身份”页逐行编辑。 |
 | `autoStart` | `true` | Host 激活时是否自动起隧道。 |
 | `logAccess` | `true` | 传 `--log`，面板显示最近连接与拒绝。 |
 | `restartEnabled` | `true` | 意外退出后是否自动重启。 |
@@ -162,7 +162,7 @@ sequenceDiagram
 
 侧边栏的面板列表另有一行快捷入口，是 **面板偏好** 而不是部署配置：`preferences.json` 的 `sidebarEntry`，默认开，页面里“自动化”页的开关直接改它。开时客户端额外注册 `sidebar.panellist` 的一行（同 id、同图标、`order: 30`）；`main` 页面（`key: 'tailcat-remote'`，`locale: tailcat-remote`）无条件注册，所以关掉入口、或旧布局还记着这个面板时，页面仍然可被选中，不会留下空白画布。两处是同一个 `RemoteSection`；`main` 的那一份套在 `.tcr-page` 里，由它负责整页高度和滚动，而设置里的那一份什么都不接管。
 
-页面是“信号台”而不是卡片墙：顶部一条实时状态带（相位、区域、启停/刷新），下面一条通道栏把设置分成六页，每页只有一张带分隔线的 sheet：
+页面是“信号台”而不是卡片墙：非概览页顶部一条实时状态带（相位、区域、启停/刷新），概览页把状态直接放进隧道线；下面一条通道栏把设置分成六页，每页只有一张带分隔线的 sheet：
 
 - **概览**：状态与配对（地址遮罩/显示、二维码、`tailcat forward` 命令、本地 URL、客户端 map 提示）、运行事实。安装卡片只在 tailcat 缺失时出现。
 - **隧道与身份**：地址模式、保存密钥名、只读 door 端口、额外端口映射。每行保存 `virtual:target`，校验端口范围、重复和 door 端口冲突。
@@ -171,7 +171,7 @@ sequenceDiagram
 - **自动化**：Host 启动后自动启动、异常退出重启、最大连续重启次数、退避基数和上限、侧边栏入口。
 - **状态与诊断**：只读运行事实、安装器、警告、stderr 尾部与最近连接；后两者默认折叠。
 
-字段旁的小标签说明来源（`配置文件` / `面板`）和影响（`重启` / `会变地址`）。只有改动所在的页出现保存栏，保存成功才清除 dirty；`preferences.settings` 只写显式改过的键，`null` 表示删除覆盖、回到配置。`regionMode` / `regionValue` / `autoStart` / 重启策略不需要重启：区域只在下次显式换地址时读取，`autoStart` 在下次 Host 启动时读取，重启策略每次退出时读取。地址相关的保存失败时 Host 恢复上一组覆盖并重启旧设置，页面保留草稿但下一次轮询会显示回滚后的生效值。
+字段旁的小标签只标记两类影响：`面板覆盖`（该字段已覆盖配置文件；未标记的字段继续跟随配置）和 `需重启` / `会变地址`。页面顶部有一行来源图例。只有改动所在的页出现保存栏，保存成功才清除 dirty；`preferences.settings` 只写显式改过的键，`null` 表示删除覆盖、回到配置。`regionMode` / `regionValue` / `autoStart` / 重启策略不需要重启：区域只在下次显式换地址时读取，`autoStart` 在下次 Host 启动时读取，重启策略每次退出时读取。地址相关的保存失败时 Host 恢复上一组覆盖并重启旧设置，页面保留草稿但下一次轮询会显示回滚后的生效值。
 
 “中继来源”独立保存：输入可选 DERP map URL，保存走 `derpMap` 动作。页面展示 `relay.source`（面板 / 配置 / 官方），自定义且 `needsClientMap` 时给出客户端需要设置的 `TAILCAT_DERPMAP_URL=…`；`fullAddress` 时显示“客户端无需 map”；`http://` 会告警。保存按钮只在有改动时可用，失败时 Host 回滚偏好，下一次轮询显示旧值。
 

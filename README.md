@@ -25,7 +25,7 @@ DeepSeek Harness 默认只在本机监听。想从笔记本、手机或另一台
 远程访问把这件事收进一个插件：Host 负责托管 `tailcat` 进程和一条 tailnet-only 的本地门卫，客户端只需要 tailcat 地址和一行命令。同一份插件同时适用 `dsh web` 的 **web profile** 与桌面版（Electron）使用的 **desktop profile**。
 
 <p align="center">
-  <img src="docs/screenshots/01-pairing.png" alt="设置 → 远程访问：状态带、六页通道栏、本机 Harness 与客户端设备之间的隧道线、默认遮罩的 tailcat 地址和按需显示的二维码" width="820">
+  <img src="docs/screenshots/01-pairing.png" alt="设置 → 远程访问：六页通道栏、本机 Harness 与客户端设备之间的隧道线、默认遮罩的 tailcat 地址和按需显示的二维码" width="820">
 </p>
 
 ## 能带来什么
