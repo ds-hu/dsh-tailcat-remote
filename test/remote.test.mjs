@@ -205,3 +205,17 @@ test('an extra mapping cannot bypass the DSH door', async () => {
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('an ephemeral key cannot be pinned to a region', async () => {
+  const { remote, dir } = settingsRemote({ running: false });
+  try {
+    await remote.saveSettings({ addressMode: 'ephemeral' });
+    await assert.rejects(remote.rotateAddress({ regionMode: 'explicit', regionValue: '304' }), (error) => {
+      assert.equal(error.code, 'invalid-settings');
+      assert.equal(error.status, 400);
+      return true;
+    });
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

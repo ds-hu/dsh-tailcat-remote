@@ -124,6 +124,9 @@ export class RemoteAccess {
   rotateAddress(region) {
     return this.enqueue(async () => {
       if (region && typeof region === 'object') {
+        if (this.effectiveSettings().addressMode === 'ephemeral') {
+          throw new RemoteAccessError('invalid-settings', 'An ephemeral key has no region to pin; switch to the stable key first.', 400);
+        }
         const patch = {};
         if (region.regionMode !== undefined) patch.regionMode = region.regionMode;
         if (region.regionValue !== undefined) patch.regionValue = region.regionValue;

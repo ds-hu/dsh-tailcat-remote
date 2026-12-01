@@ -1704,7 +1704,10 @@ window.__ModuleLoader__.load({
 
       const rotate = async () => {
         setRotateArmed(false);
-        const ok = await act('rotate', { region: { regionMode: settings.regionMode, regionValue: settings.regionValue } }, 'noticeRotated');
+        const region = {};
+        if (dirty.regionMode) region.regionMode = settings.regionMode;
+        if (dirty.regionValue) region.regionValue = settings.regionValue;
+        const ok = await act('rotate', Object.keys(region).length > 0 ? { region } : {}, 'noticeRotated');
         if (ok) clearDirty(['regionMode', 'regionValue']);
       };
 
