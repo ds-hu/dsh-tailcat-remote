@@ -87,6 +87,25 @@ test('the sidebar row is a Host preference, not a deployment setting', () => {
   assert.equal(config.includes('sidebarEntry'), false, 'the switch is not deployment config');
 });
 
+test('the custom DERP map is an optional panel preference and never rotates the key', () => {
+  const preferences = read('src/preferences.js');
+  assert.match(preferences, /derpMapUrl: ''/, 'the default keeps tailcat’s official map');
+  assert.match(preferences, /setDerpMapUrl/);
+
+  const remote = read('src/remote.js');
+  assert.match(remote, /derpMapUrl: \(\) => this\.effectiveDerpMapUrl\(\)/, 'tailcat reads the live preference');
+  assert.match(remote, /relay: this\.relaySnapshot\(\)/);
+  assert.match(remote, /saveDerpMapUrl\(/);
+  assert.match(remote, /await this\.tailcat\.restart\(\)/, 'a running tunnel restarts to read the new map');
+
+  const control = read('src/control.js');
+  assert.match(control, /case 'derpMap'/);
+
+  const client = read('client.js');
+  assert.match(client, /TAILCAT_DERPMAP_URL=/);
+  assert.match(client, /relayStableHint/);
+});
+
 test('the snapshot carries the running profile as a display-only surface fact', () => {
   const remote = read('src/remote.js');
   assert.match(remote, /import \{ surfaceOf \} from '\.\/surface\.js'/);

@@ -57,6 +57,9 @@ export function registerControl(ctx, remote) {
           case 'sidebar':
             result = await remote.saveSidebarEntry(body.sidebarEntry);
             break;
+          case 'derpMap':
+            result = await remote.saveDerpMapUrl(body.derpMapUrl);
+            break;
           case 'install':
             result = await remote.installTailcat({ force: body.force === true });
             break;

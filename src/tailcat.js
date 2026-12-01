@@ -27,14 +27,15 @@ export class TailcatSupervisor {
   /**
    * @param {object} ctx - Host plugin context.
    * @param {ReturnType<import('./config.js').resolveConfig>} config - resolved config.
-   * @param {{ devices: ReturnType<import('./devices.js').createDeviceStore>, logger: any, installer?: import('./installer.js').TailcatInstaller }} options - collaborators.
+   * @param {{ devices: ReturnType<import('./devices.js').createDeviceStore>, logger: any, installer?: import('./installer.js').TailcatInstaller, derpMapUrl?: () => string }} options - collaborators. `derpMapUrl` is read at spawn time so a panel change applies without rebuilding the supervisor.
    */
-  constructor(ctx, config, { devices, logger, installer }) {
+  constructor(ctx, config, { devices, logger, installer, derpMapUrl }) {
     this.ctx = ctx;
     this.config = config;
     this.devices = devices;
     this.logger = logger;
     this.installer = installer;
+    this.derpMapUrl = typeof derpMapUrl === 'function' ? derpMapUrl : () => config.derpMapUrl;
     this.events = new EventEmitter();
     this.events.setMaxListeners(50);
 
@@ -357,7 +358,7 @@ export class TailcatSupervisor {
     const argv = buildGenkeyArgs({
       binaryPath: this.binary.resolved ?? this.config.binaryPath,
       keyName: this.config.keyName,
-      derpMapUrl: this.config.derpMapUrl,
+      derpMapUrl: this.derpMapUrl(),
       force,
     });
     this.logger.info(`tailcat-remote: ${force ? 'rotating' : 'creating'} the saved tailcat key`);
@@ -385,7 +386,7 @@ export class TailcatSupervisor {
       keyName: this.config.keyName,
       addressMode: this.config.addressMode,
       allow,
-      derpMapUrl: this.config.derpMapUrl,
+      derpMapUrl: this.derpMapUrl(),
       logAccess: this.config.logAccess,
     });
     const controller = new AbortController();

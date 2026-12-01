@@ -34,7 +34,7 @@
 #           socketPath: ''               # empty = $DSH_HOME/tailcat-remote.sock
 #           keyName: dsh-tailcat         # saved tailcat key name (or path)
 #           addressMode: stable          # stable | ephemeral
-#           derpMapUrl: ''               # empty = tailcat default
+#           derpMapUrl: ''               # default map; the panel can override it
 #           autoStart: true
 #           logAccess: true
 #           restartEnabled: true

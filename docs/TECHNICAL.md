@@ -111,7 +111,7 @@ sequenceDiagram
 | --- | --- | --- |
 | `$DSH_HOME/tailcat-remote.sock` | door 的 Unix socket，模式 0600（Windows 使用回环 TCP） | Door |
 | `$DSH_HOME/tailcat-remote/devices.json` | 设备公钥白名单，模式 0600，原子替换 | RemoteAccess |
-| `$DSH_HOME/tailcat-remote/preferences.json` | 面板偏好（目前只有 `sidebarEntry`），模式 0600，原子替换；缺失/损坏按默认值 | RemoteAccess |
+| `$DSH_HOME/tailcat-remote/preferences.json` | 面板偏好（`sidebarEntry`、`derpMapUrl`），模式 0600，原子替换；缺失/损坏按默认值 | RemoteAccess |
 | `$DSH_HOME/tailcat-remote/bin/tailcat[.exe]` | 受管可执行文件，模式 0755，原子替换 | TailcatInstaller |
 | `$DSH_HOME/tailcat-remote/bin/tailcat.json` | 受管版本、来源、校验值、安装时间，模式 0600 | TailcatInstaller |
 | `<user config>/tailcat/keys/<keyName>.private.json` | tailcat 保存的服务器密钥；路径按 Go `os.UserConfigDir`：Linux XDG/.config、macOS `Application Support`、Windows `%AppData%` | tailcat 自己 |
@@ -131,7 +131,7 @@ sequenceDiagram
 | `socketPath` | 空 | 空表示 `$DSH_HOME/tailcat-remote.sock`。 |
 | `keyName` | `dsh-tailcat` | 保存密钥名；带 `/` 时按路径处理。 |
 | `addressMode` | `stable` | `stable` 重启不变；`ephemeral` 每次启动换地址。 |
-| `derpMapUrl` | 空 | 自定义 DERP map；默认用 tailcat 的。 |
+| `derpMapUrl` | 空 | 自定义 DERP map 的默认 URL；空表示用 tailcat 的。面板的 `preferences.derpMapUrl` 非空时优先，否则回退到这里。 |
 | `autoStart` | `true` | Host 激活时是否自动起隧道。 |
 | `logAccess` | `true` | 传 `--log`，面板显示最近连接与拒绝。 |
 | `restartEnabled` | `true` | 意外退出后是否自动重启。 |
@@ -141,11 +141,19 @@ sequenceDiagram
 
 `addressMode: ephemeral` 与 `autoStart` 同时开启时，每次 Host 重启地址都会变化；想用二维码长期配对就用 `stable`，需要换地址时在面板点“更换地址”。
 
+### 中继 map 的优先级与地址稳定性
+
+有效 map 的来源按顺序是：面板偏好 `preferences.derpMapUrl`、profile 配置 `derpMapUrl`、tailcat 官方 map。面板留空即回退到配置；两者都空时不传 `--derpmap-url`，命令行与 v0.2.x 完全一致。`configView` 只暴露 `customDerpMap` 布尔值，不把 URL 写进 `config`，因为它属于面板运行状态。
+
+自定义 map 采用短地址方案：地址只引用 region ID，不在地址里携带中继列表。保存 map 时 **绝不调用 `genkey`**，稳定密钥的地址因此不变；若隧道在运行，插件停掉进程再用同一把密钥和新的 `--derpmap-url` 重启，并等地址重新出现（30 秒）。自定义 map 必须包含当前密钥的 region；漏掉时 tailcat 无法建立隧道，插件把偏好回滚到上一个 map 并重启旧 map，错误返回给页面。要换 region 只能显式点“更换地址”，那是另一条会覆盖密钥的路径。
+
 ## 设置页
 
 页面本体是 `settings.section` 里的一个 section：id `tailcat-remote`，`order: 30`（排在 Agent 预设之后），`locale: 'tailcat-remote'` 拿到注入的 `t`；导航图标是同 id 的 `settings.section.icon`。这一份注册是无条件的——设置里永远能进。
 
 侧边栏的面板列表另有一行快捷入口，是 **面板偏好** 而不是部署配置：`preferences.json` 的 `sidebarEntry`，默认开，页面里的「界面」卡片直接开关它。开时客户端额外注册 `sidebar.panellist` 的一行（同 id、同图标、`order: 30`）；`main` 页面（`key: 'tailcat-remote'`，`locale: tailcat-remote`）无条件注册，所以关掉入口、或旧布局还记着这个面板时，页面仍然可被选中，不会留下空白画布。两处是同一个 `RemoteSection`；`main` 的那一份套在 `.tcr-page` 里，由它负责整页高度和滚动，而设置里的那一份什么都不接管。客户端在 apply 时 `GET /api/tailcat-remote` 读一次 `preferences.sidebarEntry`，读不到就按默认开处理——一次请求失败不该让快捷入口消失；开关写入后刷新页面生效。
+
+「中继来源」卡片是第二类面板偏好：输入可选 DERP map URL，保存走 `derpMap` 动作。卡片展示 `relay.source`（面板 / 配置 / 官方），自定义时给出客户端需要设置的 `TAILCAT_DERPMAP_URL=…` 和“map 必须包含当前 region”的提示；`http://` 会显示告警。保存按钮只在有改动时可用，成功后清除 dirty 状态；失败时保留用户输入，但 Host 已回滚实际偏好，下一次轮询会显示旧值。二维码下方会额外提示：自定义 map 时二维码只包含短地址，客户端仍需设置同一个 map。
 
 设置面板的内容列拥有滚动和水平内边距，所以页面自己不设高度、不设 `overflow`，只描述这一列里的内容。面板宽 800，内容列约 560px，因此诊断网格是单列，**状态与诊断**和**最近连接**默认折叠，状态与配对两块保持在第一屏。侧边栏那一份跑在 `main` 里，网格在宽屏变两列。
 

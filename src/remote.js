@@ -6,6 +6,7 @@ import { createPreferenceStore } from './preferences.js';
 import { Door } from './door.js';
 import { buildForwardCommand } from './parse.js';
 import { qrMatrix } from './qr.js';
+import { relayView } from './relay.js';
 import { TailcatInstaller } from './installer.js';
 import { surfaceOf } from './surface.js';
 import { TailcatSupervisor } from './tailcat.js';
@@ -39,6 +40,7 @@ export class RemoteAccess {
       devices: this.devices,
       logger: ctx.logger,
       installer: this.installer,
+      derpMapUrl: () => this.effectiveDerpMapUrl(),
     });
     this.door = new Door(ctx, config, ctx.logger);
     this.ops = Promise.resolve();
@@ -155,6 +157,80 @@ export class RemoteAccess {
   }
 
   /**
+   * The map tailcat should read: the panel override first, then the profile
+   * config, then tailcat's own default. The panel cannot change the saved key,
+   * so this never rotates the address by itself.
+   * @returns {string} effective DERP map URL, or empty for tailcat's default.
+   */
+  effectiveDerpMapUrl() {
+    const preference = this.preferences.snapshot().derpMapUrl;
+    return preference !== '' ? preference : this.config.derpMapUrl;
+  }
+
+  /**
+   * Save the optional DERP map URL and apply it to a running tunnel. The key is
+   * never regenerated: a stable saved key keeps the same address, and the new
+   * map must contain that key's region. A restart that cannot come online is
+   * rolled back to the previous preference so editing the map cannot silently
+   * leave the tunnel down.
+   * @param {unknown} mapUrl - absolute HTTP(S) URL; empty restores the default.
+   */
+  saveDerpMapUrl(mapUrl) {
+    return this.enqueue(async () => {
+      const previousPreference = this.preferences.snapshot().derpMapUrl;
+      const previousMapUrl = this.effectiveDerpMapUrl();
+      this.preferences.setDerpMapUrl(mapUrl);
+      const nextMapUrl = this.effectiveDerpMapUrl();
+      if (nextMapUrl === previousMapUrl) return this.snapshot();
+
+      const wasRunning = this.tailcat.desired || Boolean(this.tailcat.handle);
+      if (!wasRunning) return this.snapshot();
+      try {
+        await this.ensureDoor();
+        await this.installer.detectSystem();
+        await this.tailcat.restart();
+        if (!(await this.tailcat.waitForOnline(30_000))) {
+          throw new RemoteAccessError(
+            'derp-map-start-failed',
+            'tailcat did not come online with the new DERP map. The previous map was restored; the tailcat address was not rotated.',
+            502,
+          );
+        }
+        return this.snapshot();
+      } catch (error) {
+        this.logger.warn(`tailcat-remote: custom DERP map did not apply: ${errorMessage(error)}`);
+        try {
+          this.preferences.setDerpMapUrl(previousPreference);
+        } catch (restoreError) {
+          this.logger.warn(`tailcat-remote: could not restore the previous DERP map preference: ${errorMessage(restoreError)}`);
+        }
+        if (!this.disposed) {
+          try {
+            await this.ensureDoor();
+            await this.tailcat.restart();
+            await this.tailcat.waitForOnline(15_000);
+          } catch (restartError) {
+            this.logger.warn(`tailcat-remote: could not restart with the previous DERP map: ${errorMessage(restartError)}`);
+          }
+        }
+        if (error instanceof RemoteAccessError) throw error;
+        throw new RemoteAccessError('derp-map-apply-failed', `Could not apply the custom DERP map: ${errorMessage(error)}`, 502);
+      }
+    });
+  }
+
+  /**
+   * @private
+   * @returns {ReturnType<typeof relayView>} effective map and where it came from.
+   */
+  relaySnapshot() {
+    const preference = this.preferences.snapshot().derpMapUrl;
+    if (preference !== '') return relayView(preference, 'panel');
+    if (this.config.derpMapUrl !== '') return relayView(this.config.derpMapUrl, 'config');
+    return relayView('', 'default');
+  }
+
+  /**
    * Install the plugin-managed tailcat, then restore the previous desired
    * tunnel state. A pre-existing user-installed tailcat is never modified.
    * @param {{force?: boolean}} [options] - reinstall even when a managed copy exists.
@@ -236,6 +312,7 @@ export class RemoteAccess {
         port: this.ctx.webServer.port ?? null,
       },
       config: configView(this.config),
+      relay: this.relaySnapshot(),
       door: this.door.snapshot(),
       tailcat,
       installer: this.installer.snapshot(),

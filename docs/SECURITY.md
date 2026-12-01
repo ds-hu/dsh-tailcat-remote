@@ -85,6 +85,10 @@ tailcat genkey --client --key=client-default
 - **Door 只支持明文 HTTP 的 Web listener。** 如果 DSH 配置了 TLS，插件拒绝启动 door（`door-tls-unsupported`）。原因是没有可重放的 `Set-Cookie` 语义：远程客户端看到的是 `http://127.0.0.1:18080`，把 `Secure` cookie 直接搬过去会失效。要在 TLS 场景使用，应让 tailcat 映射到一个明确终止 TLS 的反向代理，并单独评估 cookie 属性；当前版本不提供这个模式。
 - **`listen: tcp` 会扩大本机可达面。** 绑定 `127.0.0.1` 后，本机任何进程都能访问 door；Unix socket 0600 是 Linux/macOS 的默认值。Windows 因 tailcat 不支持 Unix socket 目标而默认 tcp；不要把该端口转发到局域网。
 - **tailcat 自身的信任假设。** 插件信任 tailcat 二进制、它的 DERP map、本机代理配置和本机用户环境。请从可信来源安装 tailcat，并保持更新；Unix-socket door 和 `--log` 需要 tailcat 0.8.0 或更新。
+- **自定义 DERP map 是一个信任锚。** 面板可选的 map URL 决定 Host 和客户端使用哪些中继。恶意 map 可以把中继指向攻击者；WireGuard 仍加密内容，但连接时间、流量大小和端点等元数据会暴露。只使用自己控制或明确信任的 map。
+- **HTTP map 可被中间人替换。** 生产环境用 HTTPS。插件只校验 URL 形状（绝对 HTTP(S)、无内嵌凭据/片段、长度上限），不下载、不校验 map 内容；map 的 `HostName` 仍由 tailcat 解析和连接。
+- **map URL 会出现在面板、客户端环境变量和 tailcat 命令行里。** 不要把长期凭据放进 URL；tailcat 的错误输出可能带出 URL，诊断区会显示 stderr 尾部。
+- **自定义 map 不改变短地址，但必须包含当前 region。** 漏掉当前密钥的 region 时 tailcat 无法建立隧道，插件回滚到上一个 map。客户端必须使用同一份 map；二维码只编码地址，不编码 map。
 - **访问日志是诊断数据。** `--log` 会记录 peer 公钥前缀/后缀、端口、路径和时长；插件对地址和完整 nodekey 做脱敏，但日志仍可能透露连接时间与设备数量。关闭 `logAccess` 可减少记录。
 - **二维码等同地址。** 二维码只编码 tailcat 地址；截图、投屏或转发二维码与转发地址等价。面板默认遮罩地址，但这只是防肩窥展示，不是加密：复制、二维码和 DevTools 仍能得到真实值。
 - **本插件没有经过独立安全审计。** 它复用 DSH 的认证路径，但没有形式化验证。
@@ -93,7 +97,7 @@ tailcat genkey --client --key=client-default
 
 1. Linux/macOS 保持默认的 Unix socket door；Windows 使用默认的 `127.0.0.1` TCP door。不要直接暴露 3080，也不要把 door 端口转发到局域网。
 2. 在分享地址前添加至少一个设备公钥；面板的红色警告消失后再继续。
-3. 用 `stable` 地址模式；需要轮换时用面板按钮，不要手改密钥文件。
+3. 用 `stable` 地址模式；需要轮换时用面板按钮，不要手改密钥文件。使用自定义 DERP map 时，先确认 map 包含当前密钥的 region，再保存；不要用“更换地址”去试探 map。
 4. 不要把地址、二维码或带 `nodekey:` 的日志贴到公开 issue；需要贴日志时先脱敏。
 5. 优先使用面板的受管安装，或只从官方发行版/可信包管理器安装 tailcat；安装后在诊断区核对来源、版本和路径。
 6. 在不再需要远程访问时，在面板停止隧道，或停用插件。桌面版可以直接从托盘退出应用：这会结束 Host 和隧道。
