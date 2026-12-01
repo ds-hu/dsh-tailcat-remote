@@ -131,3 +131,28 @@ test('the vendored QR generator keeps its MIT notice and exports the generator',
   assert.match(vendor, /Kazuhiko Arase/);
   assert.match(vendor, /export \{ qrcode \}/);
 });
+
+test('the panel exposes the tailcat server settings through one validated action', () => {
+  const control = read('src/control.js');
+  assert.match(control, /case 'settings'/);
+  assert.match(control, /saveSettings\(body\.settings\)/);
+  assert.match(control, /rotateAddress\(body\.region\)/);
+
+  const remote = read('src/remote.js');
+  assert.match(remote, /settings: \(\) => this\.effectiveSettings\(\)/);
+  assert.match(remote, /saveSettings\(patch\)/);
+  assert.match(remote, /restoreSettings\(previousOverrides\)/);
+  assert.match(remote, /settings: this\.settingsSnapshot\(\)/);
+
+  const settings = read('src/settings.js');
+  assert.match(settings, /SETTING_KEYS/);
+  assert.match(settings, /extraTargets/);
+  assert.match(settings, /settingsChangeAddress/);
+
+  const client = read('client.js');
+  assert.match(client, /navOverview/);
+  assert.match(client, /navDiagnostics/);
+  assert.match(client, /PAGE_META/);
+  assert.match(client, /act\('settings'/);
+  assert.match(client, /initialPage/);
+});

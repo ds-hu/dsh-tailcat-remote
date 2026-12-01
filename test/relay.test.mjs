@@ -61,3 +61,11 @@ test('the relay view names the source and the client environment variable', () =
   assert.equal(insecure.source, 'config');
   assert.equal(insecure.insecure, true);
 });
+
+test('a full address does not ask clients for a map', () => {
+  const view = relayView('https://relay.example/derpmap.json', 'panel', { fullAddress: true });
+  assert.equal(view.fullAddress, true);
+  assert.equal(view.needsClientMap, false);
+  assert.equal(view.clientEnv, '');
+  assert.equal(view.custom, true);
+});

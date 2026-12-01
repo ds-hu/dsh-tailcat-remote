@@ -172,7 +172,7 @@
 }
 ```
 
-`pairing` 在地址尚未产生时为 `null`。`tailcat.address` 与 `pairing.address` 相同；后者附带命令与二维码矩阵。面板默认把地址显示为 `****`，点“显示地址”才展开；页面不渲染 `pairing.command` 与使用步骤；快照和复制仍携带完整值。`stderrTail` 已脱敏并截断，仅用于诊断。
+`pairing` 在地址尚未产生时为 `null`。`tailcat.address` 与 `pairing.address` 相同；后者附带命令与二维码矩阵。面板默认把地址遮罩为 `****`，点“显示地址”才展开；概览页同时渲染地址、二维码、`pairing.command`、本地 URL 和客户端 map 环境变量（`needsClientMap` 为真时），复制按钮始终复制完整值。`stderrTail` 已脱敏并截断，仅用于诊断。
 
 `tailcat.phase` 的取值：`stopped`、`starting`、`online`、`stopping`、`restarting`、`error`。
 

@@ -33,15 +33,16 @@ Remote Access folds that into one plugin. The Host supervises a `tailcat` proces
 - **One address across networks.** No public port. tailcat uses a DERP relay or a direct path, and the browser finally talks to the client's own `127.0.0.1`.
 - **Scan or copy to pair.** The address is masked as `****` until you choose **Show address**; Copy always copies the full value, and the QR code is opt-in.
 - **Server settings are grouped into six pages.** Overview, Tunnel & identity, Relay & address, Access & credentials, Automation, and Status & diagnostics. Each field says whether the profile config or the panel supplied it and whether it needs a restart or may change the address.
+- **Extra port mappings.** The **Tunnel & identity** page maps more loopback ports or Unix sockets into the tunnel, one `virtual:target` per row. The Harness door port stays reserved and duplicate or conflicting ports are rejected. tailcat's `ssh`, `files`, `exec`, `exit-node`, `perf`, and `all` service modes are intentionally not exposed: they would hand the whole network, arbitrary commands, or the filesystem to anyone holding the address. Use the tailcat CLI directly for those.
 - **A key allow-list.** The address is the only credential by default. Add client public keys and unauthorized devices are refused during the tailcat handshake.
 - **Rotate the address, manage the process.** Start, stop, restart, and rotate in **Settings → Remote Access**; inspect the relay region, recent connections, refusals, and errors.
 - **Bring your own relays.** Set an optional DERP map URL when your relays change often; under the stable key the short address and paired devices stay put; leaving it empty keeps the existing map (profile config or the official map).
-- **The sidebar row is optional.** A shortcut row sits in the sidebar panel list by default and opens the same page. The page's **Interface** card switches it off; the Settings entry always stays, and a reload applies the change.
+- **The sidebar row is optional.** A shortcut row sits in the sidebar panel list by default and opens the same page. The **Automation** page switches it off; the Settings entry always stays, and a reload applies the change.
 - **Log in once.** The first remote visit runs the normal DSH login flow and then keeps an HttpOnly cookie. The token never appears in the remote URL.
 - **The same page locally and remotely.** The panel works through DSH's owner API, so both views behave alike.
 
 <p align="center">
-  <img src="docs/screenshots/02-security.png" alt="Security section: the red address-is-the-key warning, client public-key allow-list, and two-step address rotation" width="820">
+  <img src="docs/screenshots/02-security.png" alt="Access & credentials page: the device allow-list, PSK, hybrid handshake, access log, and two-step rotation caveat" width="820">
 </p>
 
 Opened from its sidebar row, the same page gets the whole canvas and the diagnostics grid widens to two columns:

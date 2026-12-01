@@ -233,6 +233,7 @@ window.__ModuleLoader__.load({
       title: '远程访问',
       subtitle: '通过 tailcat 从任意地点访问本 Harness，无需开放公网端口，也无需调整入站防火墙。',
       surfaceDesktop: '桌面版',
+      surfaceWeb: 'Web',
       surfaceHint: '桌面版：关闭窗口不会中断远程访问（应用继续在系统托盘运行）；退出桌面应用会断开隧道。',
       refresh: '刷新',
       loading: '正在读取远程访问状态…',
@@ -499,6 +500,7 @@ window.__ModuleLoader__.load({
       title: 'Remote Access',
       subtitle: 'Reach this Harness from anywhere through tailcat — no public port and no inbound firewall change.',
       surfaceDesktop: 'Desktop',
+      surfaceWeb: 'Web',
       surfaceHint: 'Desktop: closing the window keeps remote access alive (the app stays in the system tray); quitting the desktop app ends the tunnel.',
       refresh: 'Refresh',
       loading: 'Reading remote-access state…',
@@ -1510,7 +1512,7 @@ window.__ModuleLoader__.load({
           { className: 'tcr-title-row' },
           h('span', { className: 'tcr-mark', 'aria-hidden': 'true' }, h(PanelIcon, { size: 18 })),
           h('h2', { className: 'tcr-title' }, t('title')),
-          snapshot?.surface?.profile === 'desktop' ? h('span', { className: 'tcr-badge' }, t('surfaceDesktop')) : null,
+          snapshot?.surface?.profile === 'desktop' ? h('span', { className: 'tcr-badge tcr-surface-badge' }, t('surfaceDesktop')) : null,
         ),
         h('p', { className: 'tcr-subtitle' }, t('subtitle')),
       );
@@ -1767,7 +1769,7 @@ window.__ModuleLoader__.load({
                 h(
                   'div',
                   { className: 'tcr-code' },
-                  h('span', { className: 'tcr-code-text tcr-address' }, showAddress ? pairing.address : '••••••••••••'),
+                  h('span', { className: 'tcr-code-text tcr-address' }, showAddress ? pairing.address : '****'),
                   h(
                     'div',
                     { className: 'tcr-savebar-actions' },
@@ -1888,6 +1890,7 @@ window.__ModuleLoader__.load({
             h('h4', { className: 'tcr-subhead' }, t('tunnelExtra')),
             h('p', { className: 'tcr-field-hint', style: { marginTop: 2 } }, t('tunnelExtraHint')),
             h(Alert, { tone: 'warn' }, t('tunnelExtraWarning')),
+            h('p', { className: 'tcr-hint' }, t('tunnelExtraNative')),
             h(
               'div',
               { className: 'tcr-extra' },
@@ -2078,6 +2081,7 @@ window.__ModuleLoader__.load({
           h(
             'div',
             { className: 'tcr-sheet' },
+            h(Row, { label: t('diagSurface') }, snapshot.surface?.profile === 'desktop' ? t('surfaceDesktop') : snapshot.surface?.profile === 'web' ? t('surfaceWeb') : t('unknown')),
             h(Row, { label: t('diagPhase') }, t(PHASE_KEY[phase] ?? 'statusUnknown')),
             h(Row, { label: t('diagAddressMode') }, settings.addressMode === 'ephemeral' ? t('modeEphemeral') : t('modeStable')),
             h(Row, { label: t('diagKeyName') }, h('span', { className: 'tcr-mono' }, settings.keyName)),

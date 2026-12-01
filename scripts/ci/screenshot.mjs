@@ -27,12 +27,11 @@ await page.goto(url, { waitUntil: 'domcontentloaded' });
 try {
   await enterRemotePage(page);
   await assertMaskedAddress(page);
-  if ((await page.locator('.tcr-command-text').count()) > 0) {
-    throw new Error('the client command block should be removed');
+  const tabs = settingsDialog(page).getByRole('tab');
+  if ((await tabs.count()) !== 6) {
+    throw new Error(`expected six settings channels, got ${await tabs.count()}`);
   }
-  if ((await page.locator('.tcr-steps').count()) > 0) {
-    throw new Error('the client command steps should be removed');
-  }
+  await page.locator('.tcr-statusbar').first().waitFor({ timeout: 10_000 });
 
   await page.waitForTimeout(2_000);
   await page.screenshot({ path: path.join(outDir, '01-pairing.png') });
@@ -52,8 +51,9 @@ try {
   throw error;
 }
 
-const security = settingsDialog(page).locator('section.tcr-card').filter({ hasText: '安全' }).first();
-await security.scrollIntoViewIfNeeded();
+await page.getByRole('tab', { name: '安全', exact: true }).click();
+const security = settingsDialog(page).locator('.tcr-pagebody').first();
+await security.waitFor({ timeout: 10_000 });
 await page.waitForTimeout(500);
 await security.screenshot({ path: path.join(outDir, '02-security.png') });
 
