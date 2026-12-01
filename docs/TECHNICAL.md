@@ -90,7 +90,7 @@ sequenceDiagram
 3. 可执行文件解析：显式 `binaryPath` 优先；默认值时先看受管目录 `$DSH_HOME/tailcat-remote/bin/tailcat`，再看 `subprocess.resolveExecutable` 解析的 PATH 和常见包管理器位置。失败会进入 `error` 状态，并在面板显示安装提示。
 4. 保存密钥：`stable` 模式检查 `<user config>/tailcat/keys/<keyName>.private.json`，不存在就运行一次 `tailcat genkey`。`regionMode: auto` 传 `--fixed-region`（把当时最近的 region 写进密钥），`explicit` 传 `--region=<ID/code/name>`，`hosts` 传 `--region=<host1,host2>`；`psk: false` 额外传 `--psk=false`。`ephemeral` 模式传 `--key=new`，每次启动换地址。
 5. 启动：socket 模式为 `tailcat [--verbose] --json --key=… [--derp-map-url=…] serve --log [--full-address] [--psk=false] [--hybrid] [--allow=…] 13080:<socket>[,<virtual>:<target>…]`；TCP 模式把 door 目标换成 `<port>:127.0.0.1:<port>`。旧默认配置不产生新参数，命令行与 v0.2.x 一致。
-6. 上线：stdout 的 `{"listenAddr":"tc…"}` 或 stderr 的 `Server listening …` 任一线索都会把状态置为 `online`；面板开始显示地址、二维码和 forwarded 命令。
+6. 上线：stdout 的 `{"listenAddr":"tc…"}` 或 stderr 的 `Server listening …` 任一线索都会把状态置为 `online`；面板开始显示地址和二维码。
 7. 退出：意外退出且 `restartEnabled` 时按指数退避重启，连续失败达到 `maxRestartAttempts` 后停在 `error`；主动停止不重启。
 8. 安装：面板点“一键安装 tailcat”后，`RemoteAccess.installTailcat()` 串行排队，先停掉当前隧道（如果存在），下载/校验/解压/探测，原子替换受管可执行文件，再按原来的 `desired` 状态恢复隧道。安装失败会恢复旧进程。
 9. 停用插件时先停 tailcat，再关 door 并删除 socket 文件。
@@ -164,7 +164,7 @@ sequenceDiagram
 
 页面是“信号台”而不是卡片墙：非概览页顶部一条实时状态带（相位、区域、启停/刷新），概览页把状态直接放进隧道线；下面一条通道栏把设置分成六页。设置页每页只有一张带分隔线的 sheet，概览页则是“隧道线 + 配对卡片”：
 
-- **概览**：隧道线与配对（地址遮罩/显示、二维码、`tailcat forward` 命令、本地 URL、客户端 map 提示）。安装卡片只在 tailcat 缺失时出现；运行事实在诊断页。
+- **概览**：隧道线与配对（地址遮罩/显示、二维码、本地 URL、客户端 map 提示）。安装卡片只在 tailcat 缺失时出现；运行事实在诊断页。
 - **隧道与身份**：地址模式、保存密钥名、只读 door 端口、额外端口映射。每行保存 `virtual:target`，校验端口范围、重复和 door 端口冲突。
 - **中继与地址**：自定义 DERP map（独立保存，不换密钥）、短/完整地址格式、下次换地址的区域、两步确认的“更换地址并应用区域”。
 - **访问与凭据**：设备白名单 textarea（独立保存）、PSK、混合后量子握手、访问日志、详细日志。
@@ -182,7 +182,7 @@ sequenceDiagram
 - 每 2.5 秒 `GET /api/tailcat-remote`，页面隐藏时暂停；
 - 动作 `POST` 同一路径，成功后用响应里的快照立即刷新；
 - 二维码由 Host 生成矩阵，客户端只把矩阵转成一条 SVG path，避免把 56KB 的 QR 生成器再打包进客户端；
-- 地址默认遮罩，点“显示”才展开；另外提供显示地址、二维码、`tailcat forward` 命令、本地 URL 和客户端 map 环境变量；
+- 地址默认遮罩，点“显示”才展开；另外提供显示地址、二维码、本地 URL 和客户端 map 环境变量；`pairing.command` 仍保留在快照里供 API/文档使用，但不在 UI 渲染；
 - “更换地址”是两步确认，并明确提示：旧地址立即失效，但已签发的 DSH 浏览器 cookie 不会因此撤销；`ephemeral` 模式禁用此按钮；
 - 安装卡片显示系统检测结果、平台安装方式、下载进度、错误和手动安装链接。
 

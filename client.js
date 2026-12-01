@@ -1786,8 +1786,6 @@ window.__ModuleLoader__.load({
                 h('div', { className: 'tcr-actions' }, h(Button, { variant: showQr ? 'secondary' : 'primary', onClick: () => setShowQr((current) => !current) }, showQr ? t('hideQr') : t('showQr'))),
                 showQr ? h('div', { className: 'tcr-qr-wrap' }, h(QrCode, { matrix: pairing.qr, t })) : null,
                 showQr ? h('p', { className: 'tcr-hint' }, relay.custom && relay.needsClientMap ? t('qrCustomMapHint') : t('qrHint')) : null,
-                h('label', { className: 'tcr-label', style: { marginTop: 16 } }, 'tailcat forward'),
-                h('div', { className: 'tcr-code' }, h('span', { className: 'tcr-code-text' }, pairing.command), h(CopyButton, { text: pairing.command, t, onResult: reportCopy })),
                 h('label', { className: 'tcr-label', style: { marginTop: 16 } }, t('openLocal')),
                 h(
                   'div',
