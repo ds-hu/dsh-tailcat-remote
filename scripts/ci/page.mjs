@@ -223,18 +223,19 @@ export async function assertMaskedAddress(page) {
   }
   const address = settingsDialog(page).locator('.tcr-address').first();
   await address.waitFor({ timeout: 10_000 });
-  if ((await address.innerText()).trim() !== '****') {
-    throw new Error(`the pairing address must default to ****, got: ${await address.innerText()}`);
+  const masked = (await address.innerText()).trim();
+  if (!/^\*{8,}$/.test(masked)) {
+    throw new Error(`the pairing address must default to a long mask, got: ${masked}`);
   }
   await page.getByRole('button', { name: LABELS.showAddress, exact: true }).first().click();
   await page.waitForTimeout(300);
   const revealed = (await address.innerText()).trim();
-  if (revealed === '****' || revealed.length < 8) {
+  if (revealed === masked || revealed.length < 8) {
     throw new Error(`the pairing address did not reveal, got: ${revealed}`);
   }
   await page.getByRole('button', { name: LABELS.hideAddress, exact: true }).first().click();
   await page.waitForTimeout(300);
-  if ((await address.innerText()).trim() !== '****') {
+  if (!/^\*{8,}$/.test((await address.innerText()).trim())) {
     throw new Error('the pairing address did not hide again');
   }
 }

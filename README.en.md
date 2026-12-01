@@ -31,7 +31,7 @@ Remote Access folds that into one plugin. The Host supervises a `tailcat` proces
 ## What you get
 
 - **One address across networks.** No public port. tailcat uses a DERP relay or a direct path, and the browser finally talks to the client's own `127.0.0.1`.
-- **Scan or copy to pair.** The address is masked as `****` until you choose **Show address**; Copy always copies the full value, and the QR code is opt-in.
+- **Scan or copy to pair.** The address is masked with a long `*` placeholder until you choose **Show address**; Copy always copies the full value, and the QR code is opt-in.
 - **Server settings are grouped into six pages.** Overview, Tunnel & identity, Relay & address, Access & credentials, Automation, and Status & diagnostics. Each field says whether the profile config or the panel supplied it and whether it needs a restart or may change the address.
 - **Extra port mappings.** The **Tunnel & identity** page maps more loopback ports or Unix sockets into the tunnel, one `virtual:target` per row. The Harness door port stays reserved and duplicate or conflicting ports are rejected. tailcat's `ssh`, `files`, `exec`, `exit-node`, `perf`, and `all` service modes are intentionally not exposed: they would hand the whole network, arbitrary commands, or the filesystem to anyone holding the address. Use the tailcat CLI directly for those.
 - **A key allow-list.** The address is the only credential by default. Add client public keys and unauthorized devices are refused during the tailcat handshake.

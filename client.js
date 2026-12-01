@@ -226,6 +226,8 @@ window.__ModuleLoader__.load({
     const { useCallback, useEffect, useMemo, useState } = React;
 
     const NS = 'tailcat-remote';
+    /** The long mask keeps a hidden address from looking like a rendering glitch. */
+    const ADDRESS_MASK = '****************';
     const API = '/api/tailcat-remote';
 
     const zh = {
@@ -265,7 +267,7 @@ window.__ModuleLoader__.load({
       copy: '复制',
       copied: '已复制',
       copyFailed: '复制失败，请手动选择文本。',
-      addressHiddenHint: '地址默认遮罩为 ****；点“显示地址”查看，复制按钮始终复制完整值。',
+      addressHiddenHint: '地址默认遮罩；点“显示地址”查看，复制按钮始终复制完整值。',
       showAddress: '显示地址',
       hideAddress: '隐藏地址',
       showQr: '显示二维码',
@@ -273,7 +275,6 @@ window.__ModuleLoader__.load({
       wireHarness: '本机 Harness',
       wireClient: '客户端设备',
       pairingTitle: '配对这台 Harness',
-      pairingHint: '把地址带到客户端设备，在那里运行 tailcat forward，然后用该设备的浏览器打开本地地址。',
       addressLabel: 'tailcat 地址',
       openLocal: '打开本地地址',
       localUrlHint: '隧道建立后，这个地址会走一次正常的 DSH 登录流程，之后沿用浏览器会话 Cookie。',
@@ -532,7 +533,7 @@ window.__ModuleLoader__.load({
       copy: 'Copy',
       copied: 'Copied',
       copyFailed: 'Could not copy; select the text manually.',
-      addressHiddenHint: 'The address is masked as **** by default. Choose Show address to reveal it; Copy always copies the full value.',
+      addressHiddenHint: 'The address is masked by default. Choose Show address to reveal it; Copy always copies the full value.',
       showAddress: 'Show address',
       hideAddress: 'Hide address',
       showQr: 'Show QR code',
@@ -540,7 +541,6 @@ window.__ModuleLoader__.load({
       wireHarness: 'This Harness',
       wireClient: 'Client device',
       pairingTitle: 'Pair this Harness',
-      pairingHint: 'Move the address to the client device, run tailcat forward there, then open the local URL in that device’s browser.',
       addressLabel: 'tailcat address',
       openLocal: 'Open local URL',
       localUrlHint: 'Once the tunnel is up, this URL offers the normal DSH login flow once, then keeps the session cookie.',
@@ -1774,7 +1774,7 @@ window.__ModuleLoader__.load({
                 h(
                   'div',
                   { className: 'tcr-code' },
-                  h('span', { className: 'tcr-code-text tcr-address' }, showAddress ? pairing.address : '****'),
+                  h('span', { className: 'tcr-code-text tcr-address' }, showAddress ? pairing.address : ADDRESS_MASK),
                   h(
                     'div',
                     { className: 'tcr-savebar-actions' },
@@ -1788,7 +1788,6 @@ window.__ModuleLoader__.load({
                 showQr ? h('p', { className: 'tcr-hint' }, relay.custom && relay.needsClientMap ? t('qrCustomMapHint') : t('qrHint')) : null,
                 h('label', { className: 'tcr-label', style: { marginTop: 16 } }, 'tailcat forward'),
                 h('div', { className: 'tcr-code' }, h('span', { className: 'tcr-code-text' }, pairing.command), h(CopyButton, { text: pairing.command, t, onResult: reportCopy })),
-                h('p', { className: 'tcr-hint' }, t('pairingHint')),
                 h('label', { className: 'tcr-label', style: { marginTop: 16 } }, t('openLocal')),
                 h(
                   'div',
