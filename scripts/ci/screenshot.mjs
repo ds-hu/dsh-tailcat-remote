@@ -52,7 +52,9 @@ await settingsDialog(page).screenshot({ path: path.join(outDir, '02-security.png
 await openSidebarPage(page);
 await page.setViewportSize({ width: 1440, height: 1700 });
 await page.waitForTimeout(800);
-await page.screenshot({ path: path.join(outDir, '05-panel.png') });
+await page.setViewportSize({ width: 1440, height: 1150 });
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: path.join(outDir, '05-panel.png') });
 console.log('sidebar page screenshot written');
 
 
