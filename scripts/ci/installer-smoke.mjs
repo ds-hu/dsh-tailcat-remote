@@ -209,7 +209,9 @@ async function verifyServe(binary, root, keyName = 'new') {
     await new Promise((resolve, reject) => {
       const timer = setTimeout(() => reject(new Error(`tailcat serve did not report an address:\n${output.slice(-4000)}`)), 180_000);
       const check = () => {
-        if (/tc[A-Za-z0-9]{8,}/.test(output)) {
+        // tailcat addresses are base64url, so `-` and `_` are legal anywhere in
+        // the tail: `tc[A-Za-z0-9]{8,}` rejects roughly a fifth of real keys.
+        if (/tc[A-Za-z0-9_-]{8,}/.test(output)) {
           clearTimeout(timer);
           resolve();
         }
