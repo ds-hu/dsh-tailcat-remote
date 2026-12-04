@@ -171,6 +171,15 @@ A minimal map:
 
 Replace `RegionID` with the saved key's region ID and the node with your relay; `HostName` accepts a hostname or an IP address, and `RegionCode` / `RegionName` are display labels. To keep the official relays as a fallback, include their regions in the same JSON (the address still pins one region).
 
+## Recommended clients
+
+If you would rather not install tailcat and run `tailcat forward` on the client device, two clients can connect on their own:
+
+- **[Easy DSH](https://github.com/ds-hu/easy-dsh)** — an unofficial Flutter client for DSH on Android, iOS, macOS, Windows and Linux. Choose **Remote connection → Plugin connection (recommended)**, then scan the QR code or paste the `tc…` address from the panel; the built-in tailcat tunnel handles traversal and the wire shows live whether the path is direct or relayed. With the allow-list on, add the client's `nodekey:` public key to the panel first.
+- **[Cuplivo](https://github.com/cuplivo/cuplivo)** — a community fork of Kelivo, a cross-platform LLM client. Add the remote DSH as an assistant and open its WebUI through the tailcat address this plugin publishes; other models can live in the same client.
+
+Both are third-party projects with no affiliation or endorsement from DeepSeek; installers, platform support and version requirements are up to their own repositories.
+
 ## Security
 
 The tailcat address is a credential. In address-only mode, anyone who has it can reach the DSH login entry and receive a browser session bound to the remote authority.

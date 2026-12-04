@@ -171,6 +171,15 @@ dsh plugin --profile web add @ds-hu/dsh-tailcat-remote
 
 把 `RegionID` 换成当前密钥的区域 ID，节点换成你的中继；`HostName` 可以填域名或 IP，`RegionCode` / `RegionName` 只是显示标签。要保留官方中继作为兜底，就在同一份 JSON 里同时保留官方 region（地址仍只钉一个 region）。
 
+## 推荐客户端
+
+不想在客户端设备上手动装 tailcat、跑 `tailcat forward` 时，可以直接用这两个客户端连接：
+
+- **[Easy DSH](https://github.com/ds-hu/easy-dsh)** — DSH 的非官方 Flutter 客户端，覆盖 Android、iOS、macOS、Windows 和 Linux。在「远程连接 → 插件连接（推荐）」里扫码或粘贴面板上的 `tc…` 地址，内置的 tailcat 隧道会完成穿透，链路上实时显示是直连还是中继。服务器开了白名单时，先把客户端的 `nodekey:` 公钥加进面板。
+- **[Cuplivo](https://github.com/cuplivo/cuplivo)** — Kelivo 的社区分支，一个跨平台 LLM 客户端。把远程 DSH 作为助手添加，通过本插件发布的 tailcat 地址打开它的 WebUI；同一个客户端里还能放别的模型。
+
+两者都是第三方项目，与 DeepSeek 没有隶属或背书关系；安装包、平台支持和版本要求以各自仓库为准。
+
 ## 安全
 
 `tailcat` 地址就是一份凭据。没有白名单时，拿到地址的人就能到达 DSH 登录入口，并自动获得一个绑定了远程 authority 的浏览器会话。
