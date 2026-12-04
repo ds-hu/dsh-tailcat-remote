@@ -15,7 +15,7 @@
 ```json
 {
   "ok": true,
-  "plugin": { "name": "@ds-hu/dsh-tailcat-remote", "version": "0.4.3" },
+  "plugin": { "name": "@ds-hu/dsh-tailcat-remote", "version": "0.4.4" },
   "surface": { "profile": "web" },
   "now": "2026-11-24T16:22:50.998Z",
   "web": { "protocol": "http:", "port": 3080 },

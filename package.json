@@ -1,6 +1,6 @@
 {
   "name": "@ds-hu/dsh-tailcat-remote",
-  "version": "0.4.3",
+  "version": "0.4.4",
   "description": "无需登录账号、极其方便的 DSH 远程控制插件",
   "type": "module",
   "publishConfig": {
