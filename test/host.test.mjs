@@ -53,7 +53,7 @@ test('package.json points the bundle at that patch and ships every runtime file'
 test('the Host builds on the published tailcat-webui core instead of a private copy', () => {
   const manifest = JSON.parse(read('package.json'));
   assert.match(manifest.dependencies?.['tailcat-webui'] ?? '', /^\^0\.1\.0$/, 'the shared core is a runtime dependency');
-  assert.equal(manifest.version, '0.5.0');
+  assert.equal(manifest.version, '0.5.1');
 
   const remote = read('src/remote.js');
   assert.match(remote, /from 'tailcat-webui\/core'/, 'the core is the only source of tailcat runtime');
