@@ -33,12 +33,14 @@ export function makeContext(injected) {
   const registrations = [];
   const injections = [];
   const dictionaries = new Map();
+  const missingKeys = new Set();
 
   const translator = (namespace) => (key, params) => {
     const table = dictionaries.get(namespace)?.zh ?? {};
-    const value = table[key] ?? key;
-    if (!params) return value;
-    return value.replace(/\{(\w+)\}/g, (match, name) =>
+    const value = table[key];
+    if (value === undefined) missingKeys.add(key);
+    if (!params) return value ?? key;
+    return String(value ?? key).replace(/\{(\w+)\}/g, (match, name) =>
       Object.hasOwn(params, name) ? String(params[name]) : match,
     );
   };
@@ -77,7 +79,7 @@ export function makeContext(injected) {
     },
   );
 
-  return { ctx, registrations, injections, dictionaries, translator };
+  return { ctx, registrations, injections, dictionaries, translator, missingKeys };
 }
 
 /**
