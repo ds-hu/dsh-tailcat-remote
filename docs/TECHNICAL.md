@@ -113,11 +113,11 @@ sequenceDiagram
 | 位置 | 内容 | 谁写 |
 | --- | --- | --- |
 | `$DSH_HOME/tailcat-remote.sock` | door 的 Unix socket，模式 0600（Windows 使用回环 TCP） | Door |
-| `$DSH_HOME/tailcat-remote/devices.json` | 设备公钥白名单，模式 0600，原子替换 | RemoteAccess |
+| `$DSH_HOME/tailcat-remote/devices.json` | 设备公钥白名单，模式 0600，原子替换 | tailcat-webui 核心 |
 | `$DSH_HOME/tailcat-remote/preferences.json` | 面板偏好（`derpMapUrl`、面板显式改过的 tailcat `settings`），模式 0600，原子替换；缺失/损坏按默认值 | tailcat-webui 核心 |
 | `$DSH_HOME/tailcat-remote/sidebar.json` | 仅 DSH 使用的侧栏入口开关，模式 0600，原子替换；缺失/损坏按“显示”处理 | RemoteAccess |
-| `$DSH_HOME/tailcat-remote/bin/tailcat[.exe]` | 受管可执行文件，模式 0755，原子替换 | TailcatInstaller |
-| `$DSH_HOME/tailcat-remote/bin/tailcat.json` | 受管版本、来源、校验值、安装时间，模式 0600 | TailcatInstaller |
+| `$DSH_HOME/tailcat-remote/bin/tailcat[.exe]` | 受管可执行文件，模式 0755，原子替换 | tailcat-webui 核心安装器 |
+| `$DSH_HOME/tailcat-remote/bin/tailcat.json` | 受管版本、来源、校验值、安装时间，模式 0600 | tailcat-webui 核心安装器 |
 | `<user config>/tailcat/keys/<keyName>.private.json` | tailcat 保存的服务器密钥；路径按 Go `os.UserConfigDir`：Linux XDG/.config、macOS `Application Support`、Windows `%AppData%` | tailcat 自己 |
 | `<user config>/tailcat/keys/<client>.private.json` | 客户端身份密钥（在客户端机器） | tailcat 自己 |
 
