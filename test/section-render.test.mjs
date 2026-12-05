@@ -466,7 +466,8 @@ test('the desktop profile keeps its badge and tray note', async () => {
   const view = await renderSection(okResponse({ ...snapshot, surface: { profile: 'desktop' } }));
 
   assert.ok(view.text().includes('桌面版'));
-  assert.ok(view.text().includes('退出桌面应用会断开隧道'));
+  assert.ok(view.text().includes('系统托盘'));
+  assert.ok(view.text().includes('从托盘退出会断开隧道'));
 });
 
 test('the page behind the sidebar row owns the scroll the section refuses', async () => {
