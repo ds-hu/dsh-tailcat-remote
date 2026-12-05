@@ -106,6 +106,16 @@ export class RemoteAccess {
   start() {
     if (this.startPromise) return this.startPromise;
     this.startPromise = (async () => {
+      // The door is the Host's local endpoint and must be bound even when the
+      // tunnel is configured not to auto-start: the panel shows its state and
+      // a later Start should not have to discover a placement problem first.
+      try {
+        await this.door.start();
+      } catch (error) {
+        this.door.phase = 'error';
+        this.door.lastError = errorMessage(error);
+        this.logger.warn(`tailcat-remote: door unavailable: ${errorMessage(error)}`);
+      }
       try {
         await this.manager.activate();
       } catch (error) {

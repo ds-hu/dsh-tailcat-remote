@@ -105,7 +105,7 @@ function fakeManager(options = {}) {
  */
 function fakeDoor() {
   const calls = { start: 0, stop: 0 };
-  return {
+  const door = {
     calls,
     start: async () => {
       calls.start += 1;
@@ -113,8 +113,17 @@ function fakeDoor() {
     stop: async () => {
       calls.stop += 1;
     },
-    snapshot: () => ({ phase: 'stopped', listening: false, mode: 'socket', socketPath: '/tmp/door.sock', port: null, target: null, lastError: null }),
+    snapshot: () => ({
+      phase: door.phase ?? 'stopped',
+      listening: false,
+      mode: 'socket',
+      socketPath: '/tmp/door.sock',
+      port: null,
+      target: null,
+      lastError: door.lastError ?? null,
+    }),
   };
+  return door;
 }
 
 /**
@@ -188,6 +197,28 @@ test('a runtime adapter forwards resolution and spawn to the Host subprocess ser
     assert.equal(await runtime.resolveExecutable('tailcat'), '/resolved/tailcat');
     const handle = runtime.spawn({ argv: ['tailcat', 'version'] });
     assert.equal(await handle.done.then((outcome) => outcome.exitCode), 0);
+  }));
+
+test('activation binds the door even when the tunnel does not auto-start', () =>
+  withTempHome(async () => {
+    const remote = makeRemote({ config: { autoStart: false } });
+    await remote.start();
+    assert.equal(remote.door.calls.start, 1, 'the Host door is always available to the panel');
+    assert.equal(remote.manager.calls.activate, 1);
+    assert.equal(remote.manager.calls.start, 0, 'the tunnel still waits for an explicit start');
+  }));
+
+test('a door that cannot bind is reported without stopping activation', () =>
+  withTempHome(async () => {
+    const door = fakeDoor();
+    door.start = async () => {
+      throw Object.assign(new Error('socket busy'), { code: 'EADDRINUSE' });
+    };
+    const remote = makeRemote({ door });
+    await remote.start();
+    assert.equal(remote.manager.calls.activate, 1, 'the manager still gets a chance to report the installer');
+    assert.equal(remote.snapshot().door.phase, 'error');
+    assert.match(remote.snapshot().door.lastError, /socket busy/);
   }));
 
 test('actions wait for activation, so a click cannot race the auto-start pass', () =>
