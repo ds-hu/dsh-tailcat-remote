@@ -185,7 +185,7 @@ test('the manager options wire the door into the shared core', () =>
     assert.deepEqual(options.serve.targets(), ['13080:/tmp/door.sock', '8080:localhost:8080']);
     assert.deepEqual(options.pairing.virtualPort(), 13080);
     assert.equal(options.pairing.localPort, 18080);
-    assert.equal(options.installer.releaseTag, 'v0.5.0');
+    assert.equal(options.installer.releaseTag, 'v0.5.1');
     await options.serve.ready();
     assert.equal(remote.door.calls.start, 1);
   }));

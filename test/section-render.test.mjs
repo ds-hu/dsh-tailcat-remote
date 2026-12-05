@@ -44,7 +44,7 @@ const settings = {
 
 const snapshot = {
   ok: true,
-  plugin: { name: '@ds-hu/dsh-tailcat-remote', version: '0.5.0' },
+  plugin: { name: '@ds-hu/dsh-tailcat-remote', version: '0.5.1' },
   now: '2026-11-24T16:22:50.998Z',
   web: { protocol: 'http:', port: 3080 },
   surface: { profile: 'web' },
