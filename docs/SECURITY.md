@@ -1,6 +1,6 @@
 # 安全说明
 
-远程访问把一个本来只对本机开放的 Web GUI 交给 tailcat 隧道。它没有改变 DSH 的登录模型，但确实扩大了可达范围。这份文档说明信任边界、已知限制和推荐配置。
+远程访问把一个本来只对本机开放的 Web GUI 交给 tailcat 隧道。它复用 DSH 的浏览器会话机制，但把首次访问变成了自动认领，因此确实扩大了可达范围。这份文档说明信任边界、已知限制和推荐配置。
 
 ## 信任边界
 
@@ -22,12 +22,12 @@ DSH Web / API / WebSocket
 
 - **Door 不是公网监听。** 默认只创建 `$DSH_HOME/tailcat-remote.sock`（0600），本机其他用户不能连接；同用户的本地进程可以连接，这是本机进程信任模型的自然结果。
 - **tailcat 是唯一的隧道入口。** Linux/macOS 上插件不打开 TCP 端口；Windows 上 tailcat 不支持 Unix socket 目标，door 绑定 `127.0.0.1` 的 TCP 端口，仍不对局域网开放。只有 `tailcat serve` 能把虚拟端口 13080 映射到 door。
-- **鉴权仍由 DSH 负责。** Door 不做自己的账号体系，也不把 remote 标成 owner；它让 DSH 对远程请求执行同一套 `requestRejection` / cookie 判断。
-- **地址是一份凭据。** tailcat 地址本身足以建立隧道；没有设备白名单时，拿到地址就能到达 DSH 登录入口，再由 DSH 的 cookie 机制决定会话。地址应当按密码对待。
+- **鉴权由 DSH 签发，door 不自己造凭据。** Door 没有账号体系；它只在无 cookie 的 `GET /` 上调用 `authorizeIndex`，让 DSH 用本机 launch token 签出与本地 token 登录等价的 HttpOnly 会话。远程不是低权限访客：拿到会话的人在该 authority 下拥有 owner 权限，这里没有多用户隔离。
+- **地址是一份凭据。** tailcat 地址本身足以建立隧道；没有设备白名单时，拿到地址就能到达 door，并由 door 自动换取会话。地址应当按密码对待。
 
-## 首次访问如何变成登录
+## 首次访问如何自动取得会话
 
-远程浏览器第一次打开 `http://127.0.0.1:18080/` 时没有 DSH cookie。Door 只在这个精确时刻调用 DSH 的 `authorizeIndex`，后者用 Host 进程持有的一次性 token 签发一个绑定 `127.0.0.1:18080` 的 HttpOnly cookie，并回 303 到 `./`。token 不出现在远程 URL 里。
+远程浏览器第一次打开 `http://127.0.0.1:18080/` 时没有 DSH cookie，也不会看到登录页。Door 只在这个精确时刻调用 DSH 的 `authorizeIndex`，后者用 Host 进程持有的一次性 token 签发一个绑定 `127.0.0.1:18080` 的 HttpOnly cookie，并回 303 到 `./`。token 不出现在远程 URL 里。
 
 副作用是：**能在 tailcat 上到达 door 的客户端，会自动获得一个 DSH 浏览器会话**。这正是“有地址就能访问、不用输入 token”的设计目标，也意味着地址泄露等于会话泄露。设备白名单是限制这一点的机制。
 

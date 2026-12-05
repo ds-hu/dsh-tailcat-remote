@@ -140,7 +140,7 @@ jobs:
         with:
           name: desktop-panel-${{ matrix.os }}
           path: |
-            docs/screenshots/04-desktop.png
+            docs/screenshots/15-desktop-remote.png
             docs/screenshots/debug-desktop.png
           if-no-files-found: ignore
 

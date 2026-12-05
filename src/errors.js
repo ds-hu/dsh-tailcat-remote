@@ -1,24 +1,7 @@
-/** Errors that cross the control API with a stable code and HTTP status. */
-export class RemoteAccessError extends Error {
-  /**
-   * @param {string} code - machine-readable reason.
-   * @param {string} message - operator-facing text.
-   * @param {number} [status] - HTTP status the control route should return.
-   */
-  constructor(code, message, status = 500) {
-    super(message);
-    this.name = 'RemoteAccessError';
-    this.code = code;
-    this.status = status;
-  }
-}
-
 /**
- * Normalize any thrown value into an operator-facing message.
- * @param {unknown} error - thrown value.
- * @returns {string} text safe to show in the panel.
+ * The plugin and the shared tailcat core must throw the same error type: the
+ * control route maps `RemoteAccessError.status` onto the HTTP response, so a
+ * door error and a manager error have to be recognizable with one `instanceof`.
+ * Re-export the core's class instead of defining a second, incompatible one.
  */
-export function errorMessage(error) {
-  if (error instanceof Error && error.message) return error.message;
-  return String(error);
-}
+export { RemoteAccessError, errorMessage } from 'tailcat-webui/core';

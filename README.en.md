@@ -25,24 +25,24 @@ DeepSeek Harness listens on the local machine by default. Opening the same GUI f
 Remote Access folds that into one plugin. The Host supervises a `tailcat` process and a tailnet-only local door. The client needs a tailcat address and one command. The same package serves the **web profile** of `dsh web` and the **desktop profile** of the Electron application.
 
 <p align="center">
-  <img src="docs/screenshots/05-panel.png" alt="The main page opened from its sidebar row: six channel tabs on the left, the tunnel between this Harness and the client device, and the masked tailcat address" width="820">
+  <img src="docs/screenshots/12-sidebar-page.png" alt="The three-room console opened from its sidebar row: Overview, Settings and Diagnostics, the tail line between this Harness and the client, the highlighted QR action and the masked pairing ticket" width="860">
 </p>
 
 ## What you get
 
 - **One address across networks.** No public port. tailcat uses a DERP relay or a direct path, and the browser finally talks to the client's own `127.0.0.1`.
-- **Scan or copy to pair.** The address is masked with a long `*` placeholder until you choose **Show address**; Copy always copies the full value, and the QR code is opt-in.
-- **Server settings are grouped into six pages.** Overview, Tunnel & identity, Relay & address, Access & credentials, Automation, and Status & diagnostics. Each field says whether the profile config or the panel supplied it and whether it needs a restart or may change the address.
+- **Scan or copy to pair.** The address is masked with a long `*` placeholder until you choose **Show address**; Copy always copies the full value. A highlighted row on the ticket opens the QR code, which the recommended Easy DSH client scans in one step.
+- **Three rooms, one job each.** Overview answers "can a client get in, and how?"; Settings keeps the tailcat switches in five folded drawers that save on their own; Diagnostics keeps facts, the installer, history and the log tail out of the way. Each field says whether the profile config or the panel supplied it and whether it needs a restart or may change the address.
 - **Extra port mappings.** The **Tunnel & identity** page maps more loopback ports or Unix sockets into the tunnel, one `virtual:target` per row. The Harness door port stays reserved and duplicate or conflicting ports are rejected. tailcat's `ssh`, `files`, `exec`, `exit-node`, `perf`, and `all` service modes are intentionally not exposed: they would hand the whole network, arbitrary commands, or the filesystem to anyone holding the address. Use the tailcat CLI directly for those.
 - **A key allow-list.** The address is the only credential by default. Add client public keys and unauthorized devices are refused during the tailcat handshake.
 - **Rotate the address, manage the process.** Start, stop, restart, and rotate in **Settings → Remote Access**; inspect the relay region, recent connections, refusals, and errors.
 - **Bring your own relays.** Set an optional DERP map URL when your relays change often; under the stable key the short address and paired devices stay put; leaving it empty keeps the existing map (profile config or the official map).
 - **The sidebar row is optional.** A shortcut row sits in the sidebar panel list by default and opens the same page. The **Automation** page switches it off; the Settings entry always stays, and a reload applies the change.
-- **Log in once.** The first remote visit runs the normal DSH login flow and then keeps an HttpOnly cookie. The token never appears in the remote URL.
+- **Login happens in the background.** The first remote visit shows no login page: the door exchanges the Host's launch token for an HttpOnly session bound to the remote authority and redirects to `./`; later visits keep the cookie. The token never appears in the remote URL, and the remote session is equivalent to a local token login.
 - **The same page locally and remotely.** The panel works through DSH's owner API, so both views behave alike.
 
 <p align="center">
-  <img src="docs/screenshots/02-security.png" alt="Access & credentials page: the device allow-list, PSK, hybrid handshake, access log, and two-step rotation caveat" width="820">
+  <img src="docs/screenshots/06-settings-light.png" alt="Settings room: five folded drawers for tunnel and identity, relay, address and region, access and credentials, and automation; each saves on its own and states its impact" width="860">
 </p>
 
 ## Install
@@ -96,10 +96,6 @@ The desktop application runs a profile named `desktop` (`$DSH_HOME/profiles/desk
      An npm-installed `dsh` refuses `--profile desktop`. The command the desktop application can install accepts that profile, but it only runs pnpm: it does **not** add the package to `dsh.profile.bundles`, so the manual path has to add that entry itself.
 3. Open **Settings → Remote Access**, install tailcat and show the address as below, then run `tailcat forward` on the client.
 
-<p align="center">
-  <img src="docs/screenshots/04-desktop.png" alt="The panel on the desktop profile: the Desktop badge and tray note beside the title, with pairing served over the tailcat tunnel" width="820">
-</p>
-
 **Desktop notes**
 
 - **Closing the window is not quitting.** On Windows the application keeps running in the system tray, so remote access stays up. Quitting from the tray ends the Host and the tunnel.
@@ -117,7 +113,7 @@ Restart `dsh web` and open **Settings → Remote Access**. If the Host has no ta
 - **Other platforms or architectures:** install tailcat manually (0.8.0 or newer) from [the upstream instructions](https://github.com/tailscale/tailcat#install), then point `binaryPath` at it. `binaryPath` takes precedence over the managed copy.
 
 <p align="center">
-  <img src="docs/screenshots/03-install.png" alt="Install card shown when tailcat is missing: detection, method, checksum note, and the one-click button" width="820">
+  <img src="docs/screenshots/13-install-banner.png" alt="Overview with tailcat missing: the error phase, the install hint and button, and a ticket placeholder instead of a crash" width="860">
 </p>
 
 The managed install only runs after you click the button: there is no background download and no per-platform binary payload in the npm package.
@@ -126,16 +122,21 @@ The managed install only runs after you click the button: there is no background
 
 ## Use
 
-1. Restart Harness and open **Settings → Remote Access**.
-2. If the page reports a missing tailcat, click **Install tailcat** first; otherwise wait for **Online** and the address (masked by default; choose **Show address** to reveal it). The first start creates a saved key and probes a DERP region, which can take a minute.
-3. On the client device, install tailcat, copy the address from the page or scan the QR code, then run:
+1. Restart Harness and open **Settings → Remote Access**, landing on **Overview**.
+2. If the panel reports a missing tailcat, open **Diagnostics** and click **Install managed build**; otherwise wait for **Online** and the address (masked by default; choose **Show address** to reveal it). The first start creates a saved key and probes a DERP region, which can take a minute.
+3. Install the recommended [Easy DSH](https://github.com/ds-hu/easy-dsh/releases) client; a manual tailcat install plus a browser also works.
+4. On the ticket click the highlighted **Show QR code** and scan it with Easy DSH, or copy the address and paste it into Easy DSH's Plugin connection. With the allow-list on, add the client's `nodekey:` public key first under **Settings → Access & credentials**.
+5. Open the Harness through Easy DSH once the tunnel settles. Without Easy DSH, use the **Manual forward** command on the ticket:
 
    ```sh
    tailcat forward tc… 18080:13080
    ```
 
-4. Open `http://127.0.0.1:18080/` in the client browser. The first visit completes DSH login; later visits go straight in.
-5. Before sharing the address, add at least one client public key in **Security**.
+   Then open `http://127.0.0.1:18080/`; the first visit obtains a session automatically, with no login page.
+
+<p align="center">
+  <img src="docs/screenshots/03-qr-light.png" alt="The ticket with the QR code open: the highlighted Hide QR code row sits above the manual forward command, with the Easy DSH hint beside the code" width="720">
+</p>
 
 ### Custom DERP map (optional)
 
@@ -182,7 +183,7 @@ Both are third-party projects with no affiliation or endorsement from DeepSeek; 
 
 ## Security
 
-The tailcat address is a credential. In address-only mode, anyone who has it can reach the DSH login entry and receive a browser session bound to the remote authority.
+The tailcat address is a credential. In address-only mode, anyone who has it can reach the door, which automatically exchanges it for a browser session bound to the remote authority (owner rights, no login page).
 
 - Pair the address with a key allow-list: run `tailcat genkey --client --key=client-default` on the client and add the printed public key on the page.
 - Rotating the address invalidates the old one immediately. Browsers that already hold a DSH cookie are not signed out; use DSH's session management for that.
@@ -197,7 +198,8 @@ The full threat model, limitations, and checklist are in [Security](docs/SECURIT
 - [Technical notes](docs/TECHNICAL.md): door, supervisor, request path, lifecycle, failure modes.
 - [Host ↔ panel contract](docs/CONTRACT.md): JSON API, state fields, error codes.
 - [Security](docs/SECURITY.md): trust boundaries, credentials, rotation, limitations.
-- [NOTICE](NOTICE): qrcode-generator and tailcat attribution.
+- [Design scope](docs/SCOPE.md) (Chinese): the two jobs this plugin does, the deviations kept on purpose, and the checks before changing code.
+- [NOTICE](NOTICE): tailcat, the shared `tailcat-webui` core, and the cat icon.
 
 ## License
 

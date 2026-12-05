@@ -1,5 +1,5 @@
 import z from '@deepseek-ai/schemastery';
-import { normalizeServeTargets } from './serve.js';
+import { normalizeServeTargets } from 'tailcat-webui/core';
 
 /** Virtual port tailcat exposes to clients. */
 export const DEFAULT_PORT = 13080;

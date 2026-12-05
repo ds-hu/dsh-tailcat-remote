@@ -8,19 +8,21 @@
  * lives in the Settings dialog, so every path here opens Settings first.
  */
 
-/** Labels the panel and the pairing card render in the zh-CN UI. */
+/** Labels the panel renders in the zh-CN UI. */
 export const LABELS = {
   newSession: '新会话',
   settings: '设置',
   accountMenu: '账号菜单',
   nav: '远程访问',
-  section: '诊断',
-  overview: '概览',
-  diagLogs: '显示最近日志',
-  pairing: '配对这台 Harness',
+  roomOverview: '总览',
+  roomSettings: '设置',
+  roomDiagnostics: '诊断',
+  ticket: '配对票根',
   showAddress: '显示地址',
   hideAddress: '隐藏地址',
   showQr: '显示二维码',
+  hideQr: '隐藏二维码',
+  installMissing: '没有找到 tailcat',
 };
 
 /** Dismiss the onboarding modals (preview notice, API-key step) that block the sidebar. */
@@ -133,13 +135,13 @@ export async function openRemoteSection(page) {
 }
 
 /**
- * Open the remote-access section and wait for the pairing card.
- * @returns whether the pairing card appeared.
+ * Open the remote-access section and wait for the pairing ticket.
+ * @returns whether the ticket appeared.
  */
 export async function openRemotePage(page) {
   await openRemoteSection(page);
   try {
-    await page.getByText(LABELS.pairing, { exact: true }).waitFor({ timeout: 6_000 });
+    await settingsDialog(page).locator('[data-testid="ticket"]').first().waitFor({ timeout: 10_000 });
     return true;
   } catch {
     return false;
@@ -147,13 +149,47 @@ export async function openRemotePage(page) {
 }
 
 /**
- * Wait for the app shell to render, whatever modal is on top of it.
- *
- * This is a text query on purpose. An onboarding modal puts the shell behind
- * `inert`, which keeps it on screen but strips it from the accessibility tree,
- * so a role query never resolves on a fresh profile.
- * @param page - Playwright page already navigated to the Harness.
+ * The surface currently showing the console: the Settings dialog when it is on
+ * top, otherwise the main-area page opened from the sidebar row.
  */
+export async function uiScope(page) {
+  const dialog = settingsDialog(page);
+  if (await dialog.isVisible().catch(() => false)) return dialog;
+  const pageSurface = page.locator('.tcr-page');
+  if ((await pageSurface.count()) > 0) return pageSurface.first();
+  return dialog;
+}
+
+/** Select one of the three rooms on whichever surface is showing. */
+export async function openRoom(page, label) {
+  const scope = await uiScope(page);
+  const tab = scope.getByRole('tab', { name: label, exact: true }).first();
+  await tab.waitFor({ timeout: 10_000 });
+  await tab.click();
+  await page.waitForTimeout(350);
+}
+
+/** Expand one settings drawer by id (`tunnel`, `relay`, `address`, `access`, `automation`). */
+export async function openDrawer(page, id) {
+  const scope = await uiScope(page);
+  const drawer = scope.locator(`[data-testid="drawer-${id}"]`).first();
+  await drawer.waitFor({ timeout: 10_000 });
+  if ((await drawer.getAttribute('data-open')) !== 'true') {
+    await drawer.locator('.tcr-drawer-head').click();
+    await page.waitForTimeout(400);
+  }
+}
+
+/** Switch the shell between the two supported themes without touching prefs. */
+export async function setTheme(page, theme) {
+  await page.evaluate((value) => {
+    if (value === 'dark') document.body.setAttribute('data-ds-dark-theme', '');
+    else document.body.removeAttribute('data-ds-dark-theme');
+  }, theme);
+  await page.waitForTimeout(300);
+}
+
+/** Wait for the app shell to render, whatever modal is on top of it. */
 export async function waitForShell(page) {
   await page.getByText(LABELS.newSession, { exact: true }).first().waitFor({ timeout: 60_000 });
 }
@@ -202,26 +238,32 @@ export async function openSidebarPage(page) {
   await page.locator('.tcr-page .tcr-section').first().waitFor({ timeout: 30_000 });
 }
 
-/**
- * Expand the folded diagnostics block so its rows are visible and readable.
- * @param page - Playwright page already showing the remote-access section.
- */
+/** Put the console (dialog or main-area page) back at the top. */
+export async function resetScroll(page) {
+  await page.evaluate(() => {
+    window.scrollTo(0, 0);
+    for (const root of document.querySelectorAll('[data-shortcut-modal="settings"], .tcr-page')) {
+      for (const element of [root, ...root.querySelectorAll('*')]) {
+        if (element.scrollTop) element.scrollTop = 0;
+      }
+    }
+  });
+  await page.waitForTimeout(300);
+}
+
+/** Select the diagnostics room and unfold the log tail. */
 export async function openDiagnostics(page) {
-  const tab = settingsDialog(page).getByRole('tab', { name: LABELS.section, exact: true }).first();
-  if ((await tab.count()) > 0) await tab.click();
-  const block = settingsDialog(page).locator('details.tcr-disclosure').filter({ hasText: LABELS.diagLogs }).first();
-  await block.locator('summary').click();
-  await block.locator('.tcr-disclosure-body').first().waitFor({ timeout: 10_000 });
+  await openRoom(page, LABELS.roomDiagnostics);
+  const details = (await uiScope(page)).locator('details.tcr-log').first();
+  await details.waitFor({ timeout: 10_000 });
+  await details.locator('summary').click();
+  await details.locator('.tcr-log-body').first().waitFor({ timeout: 10_000 });
 }
 
 /** Assert the address starts masked, reveals on demand, and hides again. */
 export async function assertMaskedAddress(page) {
-  if ((await settingsDialog(page).locator('.tcr-address').count()) === 0) {
-    const overview = settingsDialog(page).getByRole('tab', { name: LABELS.overview, exact: true }).first();
-    if ((await overview.count()) > 0) await overview.click();
-    await page.waitForTimeout(300);
-  }
-  const address = settingsDialog(page).locator('.tcr-address').first();
+  await openRoom(page, LABELS.roomOverview);
+  const address = (await uiScope(page)).locator('.tcr-ticket-address').first();
   await address.waitFor({ timeout: 10_000 });
   const masked = (await address.innerText()).trim();
   if (!/^\*{8,}$/.test(masked)) {

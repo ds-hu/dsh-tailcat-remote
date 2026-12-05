@@ -3,7 +3,7 @@ import net from 'node:net';
 import path from 'node:path';
 import { RemoteAccessError, errorMessage } from './errors.js';
 import { doorEndpoint } from './paths.js';
-import { headerEnd, isBootstrapRequest, parseRequestHead } from './parse.js';
+import { headerEnd, isBootstrapRequest, parseRequestHead } from './request.js';
 
 const MAX_HEADER_BYTES = 32 * 1024;
 const HEADER_TIMEOUT_MS = 10_000;

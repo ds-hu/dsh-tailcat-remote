@@ -14,6 +14,7 @@ const react = {
   useCallback: (callback) => callback,
   useEffect: () => {},
   useMemo: (factory) => factory(),
+  useRef: (initial) => ({ current: initial ?? null }),
   useState: (initial) => [typeof initial === 'function' ? initial() : initial, () => {}],
 };
 
@@ -112,6 +113,6 @@ test('the section label follows the active language', () => {
 
   assert.deepEqual(Object.keys(dictionaries.get(NS)).sort(), ['en', 'zh']);
   assert.equal(section.options.label(), '远程访问');
-  assert.equal(dictionaries.get(NS).en.nav, 'Remote Access');
-  assert.equal(dictionaries.get(NS).en.wireHarness, 'This Harness', 'the wire labels are translated');
+  assert.equal(dictionaries.get(NS).en.nav, 'Remote access');
+  assert.equal(dictionaries.get(NS).en.wireLocal, 'Local Harness', 'the wire labels are translated');
 });
