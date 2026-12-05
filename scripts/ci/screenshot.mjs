@@ -51,7 +51,16 @@ page.on('pageerror', (error) => console.log('[pageerror]', error.message));
 const shot = async (name) => {
   await resetScroll(page);
   await page.waitForTimeout(500);
-  await page.screenshot({ path: path.join(outDir, name) });
+  // Trim the empty tail below the console: the main-area page is viewport-high,
+  // but the section itself is usually shorter, and a README should not carry a
+  // thousand pixels of blank paper.
+  const height = await page.evaluate(() => {
+    const section = document.querySelector('.tcr-page .tcr-section');
+    if (!section) return window.innerHeight;
+    return Math.max(720, Math.min(window.innerHeight, Math.ceil(section.getBoundingClientRect().bottom + 28)));
+  });
+  const width = page.viewportSize()?.width ?? 1440;
+  await page.screenshot({ path: path.join(outDir, name), clip: { x: 0, y: 0, width, height } });
   console.log('captured', name);
 };
 
@@ -115,9 +124,13 @@ try {
   await openRoom(page, LABELS.roomOverview);
   await shot('12-sidebar-page.png');
 
-  // 09-11: the narrow screen is not an afterthought.
-  await page.setViewportSize({ width: 390, height: 844 });
+  // 09-11: the narrow screen is not an afterthought. Open the Settings dialog
+  // while the viewport is still wide — on a phone the section list is folded
+  // behind a picker — then shrink it around the open dialog.
+  await page.setViewportSize({ width: 1440, height: 1200 });
   await openRemoteSection(page);
+  await page.waitForTimeout(400);
+  await page.setViewportSize({ width: 390, height: 844 });
   await openRoom(page, LABELS.roomOverview);
   await resetScroll(page);
   await page.waitForTimeout(400);

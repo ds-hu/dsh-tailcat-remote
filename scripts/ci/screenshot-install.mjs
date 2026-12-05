@@ -43,7 +43,15 @@ try {
   await page.getByText(LABELS.installMissing, { exact: false }).first().waitFor({ timeout: 30_000 });
   await resetScroll(page);
   await page.waitForTimeout(600);
-  await page.screenshot({ path: path.join(outDir, '13-install-banner.png') });
+  const height = await page.evaluate(() => {
+    const section = document.querySelector('.tcr-page .tcr-section');
+    if (!section) return window.innerHeight;
+    return Math.max(720, Math.min(window.innerHeight, Math.ceil(section.getBoundingClientRect().bottom + 28)));
+  });
+  await page.screenshot({
+    path: path.join(outDir, '13-install-banner.png'),
+    clip: { x: 0, y: 0, width: page.viewportSize()?.width ?? 1440, height },
+  });
   console.log('captured 13-install-banner.png');
 
   await openRoom(page, LABELS.roomDiagnostics);

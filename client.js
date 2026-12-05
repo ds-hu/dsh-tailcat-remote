@@ -1244,6 +1244,9 @@ window.__ModuleLoader__.load({
         align-items: flex-start;
         gap: 14px;
         flex-wrap: wrap;
+        align-self: flex-start;
+        width: fit-content;
+        max-width: 100%;
         padding: 12px;
         border: 1px dashed var(--tcr-ticket-line);
         border-radius: 10px;
@@ -1754,6 +1757,7 @@ window.__ModuleLoader__.load({
         .tcr-ticket-side .tcr-seal svg { width: 24px; height: 24px; }
         .tcr-ticket-address { flex-basis: 160px; font-size: 12px; }
         .tcr-ticket-qr { padding: 10px; }
+        .tcr-ticket-qr { align-self: stretch; width: auto; }
         .tcr-qr-plate { width: 132px; height: 132px; padding: 8px; }
         .tcr-steps { gap: 12px; }
         .tcr-drawer-head {
