@@ -103,7 +103,7 @@ test('the custom DERP map is an optional panel preference and never rotates the 
 
   const client = read('client.js');
   assert.match(client, /TAILCAT_DERPMAP_URL=/);
-  assert.match(client, /relayStableHint/);
+  assert.match(client, /summaryRelayOfficial/);
 });
 
 test('the snapshot carries the running profile as a display-only surface fact', () => {
@@ -119,9 +119,9 @@ test('the panel labels the desktop profile and explains its tray lifetime', () =
   assert.match(client, /surfaceDesktop: 'Desktop'/);
   assert.match(client, /diagSurface: '运行环境'/);
   assert.match(client, /diagSurface: 'Runtime'/);
-  assert.match(client, /tcr-title-row/);
-  assert.match(client, /tcr-wire-label/);
-  assert.match(client, /tcr-desktop-hint/);
+  assert.match(client, /tcr-head/);
+  assert.match(client, /tcr-wire-labels/);
+  assert.match(client, /surfaceHint/);
   assert.equal(client.includes('dsh web'), false, 'session-expiry copy must not name one profile');
 });
 
@@ -151,7 +151,7 @@ test('the panel exposes the tailcat server settings through one validated action
   const client = read('client.js');
   assert.match(client, /navOverview/);
   assert.match(client, /navDiagnostics/);
-  assert.match(client, /PAGE_META/);
+  assert.match(client, /const ROOMS = \[/);
   assert.match(client, /act\('settings'/);
   assert.match(client, /initialPage/);
 });

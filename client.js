@@ -3807,7 +3807,12 @@ window.__ModuleLoader__.load({
                 h('p', { className: 'tcr-mono' }, error),
                 h('div', { className: 'tcr-actions' }, h(Button, { onClick: () => void reload() }, t('retry'))),
               )
-            : renderLoading(),
+            : h(
+                'div',
+                null,
+                h('p', { className: 'tcr-hint', role: 'status', 'aria-live': 'polite' }, t('loading')),
+                renderLoading(),
+              ),
         );
       }
 

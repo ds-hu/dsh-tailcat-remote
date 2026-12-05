@@ -134,17 +134,23 @@ const snapshot = {
 function createReact() {
   const hooks = { order: 0, cells: [], effects: [], dirty: false };
   const sameDeps = (left, right) => left.length === right.length && left.every((dep, index) => Object.is(dep, right[index]));
-  const cell = (at, make) => {
-    if (!hooks.cells[at]) hooks.cells[at] = make();
+  const cell = (at, tag, make) => {
+    const box = hooks.cells[at];
+    if (!box || box.tag !== tag) hooks.cells[at] = { tag, ...make() };
     return hooks.cells[at];
   };
   const react = {
     createElement(type, props, ...children) {
-      return { type, props: props ?? {}, children };
+      const element = { type, props: props ?? {}, children };
+      if (typeof type === 'function') {
+        const childrenProp = children.length === 0 ? undefined : children.length === 1 ? children[0] : children;
+        return type({ ...element.props, children: childrenProp });
+      }
+      return element;
     },
     useState(initial) {
       const at = hooks.order++;
-      const box = cell(at, () => ({ value: typeof initial === 'function' ? initial() : initial }));
+      const box = cell(at, 'state', () => ({ value: typeof initial === 'function' ? initial() : initial }));
       const set = (next) => {
         const value = typeof next === 'function' ? next(box.value) : next;
         if (Object.is(value, box.value)) return;
@@ -154,7 +160,7 @@ function createReact() {
       return [box.value, set];
     },
     useCallback(callback, deps) {
-      const box = cell(hooks.order++, () => ({ callback, deps: null }));
+      const box = cell(hooks.order++, 'callback', () => ({ callback, deps: null }));
       if (box.deps === null || !sameDeps(box.deps, deps ?? [])) {
         box.callback = callback;
         box.deps = deps ?? [];
@@ -162,7 +168,7 @@ function createReact() {
       return box.callback;
     },
     useMemo(factory, deps) {
-      const box = cell(hooks.order++, () => ({ value: undefined, deps: null }));
+      const box = cell(hooks.order++, 'memo', () => ({ value: undefined, deps: null }));
       if (box.deps === null || !sameDeps(box.deps, deps ?? [])) {
         box.value = factory();
         box.deps = deps ?? [];
@@ -170,11 +176,11 @@ function createReact() {
       return box.value;
     },
     useRef(initial) {
-      const box = cell(hooks.order++, () => ({ current: initial ?? null }));
+      const box = cell(hooks.order++, 'ref', () => ({ current: initial ?? null }));
       return box;
     },
     useEffect(callback, deps) {
-      const box = cell(hooks.order++, () => ({ deps: null }));
+      const box = cell(hooks.order++, 'effect', () => ({ deps: null }));
       if (box.deps !== null && sameDeps(box.deps, deps ?? [])) return;
       box.deps = deps ?? [];
       hooks.effects.push(callback);
