@@ -17,6 +17,7 @@ import {
   openDrawer,
   openRoom,
   openSidebarPage,
+  resetScroll,
   settingsDialog,
   setTheme,
 } from './page.mjs';
@@ -29,7 +30,7 @@ fs.mkdirSync(outDir, { recursive: true });
 
 const browser = await chromium.launch();
 const context = await browser.newContext({
-  viewport: { width: 1440, height: 1500 },
+  viewport: { width: 1440, height: 2000 },
   deviceScaleFactor: 2,
   locale: 'zh-CN',
   colorScheme: 'light',
@@ -42,6 +43,7 @@ page.on('console', (message) => {
 page.on('pageerror', (error) => console.log('[pageerror]', error.message));
 
 const shot = async (name) => {
+  await resetScroll(page);
   await page.waitForTimeout(500);
   await settingsDialog(page).screenshot({ path: path.join(outDir, name) });
   console.log('captured', name);
@@ -88,6 +90,7 @@ try {
   await setTheme(page, 'light');
   await openRoom(page, LABELS.roomSettings);
   await openDrawer(page, 'tunnel');
+  await resetScroll(page);
   await shot('06-settings-light.png');
   await setTheme(page, 'dark');
   await shot('07-settings-dark.png');
@@ -100,6 +103,7 @@ try {
   // 09-11: the narrow screen is not an afterthought.
   await page.setViewportSize({ width: 390, height: 844 });
   await openRoom(page, LABELS.roomOverview);
+  await resetScroll(page);
   await page.waitForTimeout(500);
   await page.screenshot({ path: path.join(outDir, '09-mobile-overview.png') });
   console.log('captured 09-mobile-overview.png');
@@ -112,6 +116,7 @@ try {
 
   await openRoom(page, LABELS.roomSettings);
   await openDrawer(page, 'access');
+  await settingsDialog(page).locator('[data-testid="drawer-access"]').first().scrollIntoViewIfNeeded();
   await setTheme(page, 'dark');
   await page.waitForTimeout(500);
   await page.screenshot({ path: path.join(outDir, '11-mobile-settings-dark.png') });

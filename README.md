@@ -22,27 +22,27 @@
 
 DeepSeek Harness 默认只在本机监听。想从笔记本、手机或另一台电脑打开同一个界面，通常要公网端口、端口转发或一层反向代理。
 
-远程访问把这件事收进一个插件：Host 负责托管 `tailcat` 进程和一条 tailnet-only 的本地门卫，客户端只需要 tailcat 地址和一行命令。同一份插件同时适用 `dsh web` 的 **web profile** 与桌面版（Electron）使用的 **desktop profile**。
+远程访问把这件事收进一个插件：Host 负责托管 `tailcat` 进程和一条 tailnet-only 的本地门卫，客户端用 Easy DSH 扫码，或者拿 tailcat 地址加一行命令。同一份插件同时适用 `dsh web` 的 **web profile** 与桌面版（Electron）使用的 **desktop profile**。
 
 <p align="center">
-  <img src="docs/screenshots/05-panel.png" alt="侧栏入口打开的主页面：左侧六页通道导航、本机 Harness 与客户端设备之间的隧道线、默认遮罩的 tailcat 地址和本地地址" width="820">
+  <img src="docs/screenshots/12-sidebar-page.png" alt="侧栏入口打开的三段式控制台：总览/设置/诊断三间房、本机 Harness 与客户端之间的尾线、高亮的二维码入口和默认遮罩的配对票根" width="860">
 </p>
 
 ## 能带来什么
 
 - **一个地址，跨网络进入。** 不开公网端口，`tailcat` 走 DERP 中继或直连，浏览器最终访问客户端自己的 `127.0.0.1`。
-- **扫码或复制即可配对。** 地址默认遮罩为长串 `*`，点“显示地址”才展开；复制按钮始终复制完整值，二维码按需显示。
+- **扫码或复制即可配对。** 地址默认遮罩为长串 `*`，点“显示地址”才展开；复制按钮始终复制完整值。票根上先用高亮的一行点开二维码，推荐客户端 Easy DSH 一扫就进。
 - **额外端口映射。** “隧道与身份”页可以把更多 loopback 端口或 Unix socket 映射进隧道，每行一个 `virtual:target`；door 端口保留，重复/冲突会被拒绝。tailcat 的 `ssh`、`files`、`exec`、`exit-node`、`perf`、`all` 等服务模式故意不开放，避免把整机网络、任意命令或文件系统交给地址持有者；需要时直接用 tailcat CLI。
-- **服务端设置集中到六页。** 概览、隧道与身份、中继与地址、访问与凭据、自动化、状态与诊断；字段旁标注来源（配置文件 / 面板）和影响（重启 / 会变地址），不再把所有开关堆在一页。
+- **三间房，一页只做一件事。** 总览回答“现在能不能进、怎么进”；设置用五个折叠抽屉管理 tailcat 开关，每个抽屉单独保存；诊断把运行事实、安装器、连接历史和日志收进角落。字段旁标注来源（配置文件 / 面板）和影响（重启 / 会变地址）。
 - **白名单限制谁能连。** 默认只有地址这一把钥匙；添加客户端公钥后，未授权设备在 tailcat 握手阶段就被拒绝。
 - **地址可换，进程可管。** 在 **设置 → 远程访问** 里启动、停止、重启、轮换地址，查看中继区域、最近连接、拒绝记录和错误信息。轮换时可固定到指定区域或 DERP 主机。
 - **中继可自带，地址格式可选。** 可选填 DERP map URL，用自己经常更换的中继；稳定密钥下短地址和已配对设备不受影响，留空则沿用原有 map（profile 配置或官方）。需要客户端零配置时改用内嵌中继的完整地址。
 - **侧边栏入口可关。** 默认在侧边栏的面板列表里留一行快捷入口，点开就是同一个页面；「自动化」页的开关能直接关掉它，设置里的入口始终保留，刷新页面生效。
-- **登录仍然只有一次。** 第一次打开远程地址会走正常的 DSH 登录流程，之后浏览器沿用 HttpOnly cookie；token 不会出现在远程 URL 里。
+- **登录在后台自动完成。** 第一次打开远程地址时没有登录页：door 用本机进程的 launch token 向 DSH 换一个绑定远程 authority 的 HttpOnly 会话并 303 到 `./`，之后浏览器沿用 cookie。token 不会出现在远程 URL 里，远程会话与本机 token 登录等价。
 - **本机与远程同一页。** 页面本身通过 DSH 的 owner API 工作，在本机操作和远程操作一致。
 
 <p align="center">
-  <img src="docs/screenshots/02-security.png" alt="访问与凭据页：设备白名单、PSK、混合握手、访问日志与两步确认的地址轮换说明" width="820">
+  <img src="docs/screenshots/06-settings-light.png" alt="设置页：隧道与身份、中继、地址与区域、访问与凭据、自动化五个折叠抽屉，每个抽屉独立保存并标注影响" width="860">
 </p>
 
 ## 安装
@@ -96,10 +96,6 @@ dsh plugin --profile web add @ds-hu/dsh-tailcat-remote
      用 npm 全局安装的 `dsh` 会拒绝 `--profile desktop`；桌面版自带的 `dsh` 命令（如果在应用里安装过）允许这个 profile，但它只做 pnpm 安装，**不会**把包写进 `dsh.profile.bundles`，所以手动路径要自己补上这一项。
 3. 打开 **设置 → 远程访问**，按下面的步骤安装 tailcat、出示地址；客户端 `tailcat forward` 后即可访问。
 
-<p align="center">
-  <img src="docs/screenshots/04-desktop.png" alt="桌面版面板：标题旁的「桌面版」徽标与托盘说明，以及通过 tailcat 隧道访问时的配对信息" width="820">
-</p>
-
 **桌面版使用须知**
 
 - **关闭窗口不等于退出。** Windows 上关闭窗口后应用继续在系统托盘运行，远程访问保持可用；从托盘退出应用才会结束 Host，隧道随之断开。
@@ -117,25 +113,30 @@ dsh plugin --profile web add @ds-hu/dsh-tailcat-remote
 - **其他平台或架构**：自动安装不可用时，按 [tailcat 安装说明](https://github.com/tailscale/tailcat#install) 手动安装（需要 0.8.0 或更新），再用 `binaryPath` 指向它。`binaryPath` 的优先级高于受管安装。
 
 <p align="center">
-  <img src="docs/screenshots/03-install.png" alt="缺少 tailcat 时的安装卡片：检测结果、安装方式、校验说明和一键安装按钮" width="820">
+  <img src="docs/screenshots/13-install-banner.png" alt="缺少 tailcat 时的总览：异常状态、安装提示与去安装按钮；配对票根保持占位而不是报错" width="860">
 </p>
 
 受管安装只在点击按钮时发生：插件不会在后台静默下载，也不把各平台二进制塞进 npm 包。
 
-> 自动安装只针对 **Host 端**的 tailcat 服务进程。要访问 Harness 的客户端设备仍然需要自己安装 tailcat，用来运行 `tailcat forward`；本插件不包含客户端程序。
+> 自动安装只针对 **Host 端**的 tailcat 服务进程。推荐客户端 Easy DSH 自带隧道，不必另装 tailcat；只有走手动转发时，客户端才需要 tailcat，本插件不包含客户端程序。
 
 ## 使用
 
-1. 重启 Harness，打开 **设置 → 远程访问**。
-2. 如果页面提示缺少 tailcat，先点 **一键安装 tailcat**；否则确认状态是 **运行中**，地址已经出现（默认遮罩，点“显示地址”查看）。首次启动要生成保存密钥并探测 DERP 区域，可能需要一分钟。
-3. 在要访问的客户端设备上安装 tailcat，复制页面上的地址或扫码取得地址，然后运行：
+1. 重启 Harness，打开 **设置 → 远程访问**，停在 **总览**。
+2. 如果提示「没有找到 tailcat」，到 **诊断** 里点 **安装受管版本**；否则确认状态是 **在线**，地址已经出现（默认遮罩，点「显示地址」查看）。首次启动要生成保存密钥并探测 DERP 区域，可能需要一分钟。
+3. 在客户端安装推荐客户端 [Easy DSH](https://github.com/ds-hu/easy-dsh/releases)；也可以手动装 tailcat 后用浏览器。
+4. 在票根上点高亮的 **显示二维码**，用 Easy DSH 扫码；或复制地址，在 Easy DSH 的「插件连接」里粘贴。开了白名单时，先把客户端的 `nodekey:` 公钥加进 **设置 → 访问与凭据**。
+5. 隧道稳定后在 Easy DSH 里打开。没有 Easy DSH 时，用票根里的 **手动转发** 命令：
 
    ```sh
    tailcat forward tc… 18080:13080
    ```
 
-4. 在客户端浏览器打开 `http://127.0.0.1:18080/`。第一次会完成 DSH 登录，之后直接进入。
-5. 分享地址前，建议先在 **访问与凭据** 页添加至少一个客户端公钥。
+   再用浏览器打开 `http://127.0.0.1:18080/`；第一次打开会自动取得会话，不经过登录页。
+
+<p align="center">
+  <img src="docs/screenshots/03-qr-light.png" alt="票根展开二维码：高亮的「隐藏二维码」行在手动转发命令之上，二维码旁边写着推荐用 Easy DSH 扫码" width="720">
+</p>
 
 ### 自定义 DERP map（可选）
 
@@ -182,7 +183,7 @@ dsh plugin --profile web add @ds-hu/dsh-tailcat-remote
 
 ## 安全
 
-`tailcat` 地址就是一份凭据。没有白名单时，拿到地址的人就能到达 DSH 登录入口，并自动获得一个绑定了远程 authority 的浏览器会话。
+`tailcat` 地址就是一份凭据。没有白名单时，拿到地址的人就能到达 door，并由 door 自动换到一个绑定远程 authority 的浏览器会话（owner 权限，不经过登录页）。
 
 - 给地址配白名单：客户端运行 `tailcat genkey --client --key=client-default`，把打印的公钥加进页面。
 - 更换地址后，旧地址立即失效。已经拿到 DSH cookie 的浏览器不会自动退出，需要按 DSH 的会话管理单独处理。

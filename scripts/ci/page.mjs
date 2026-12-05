@@ -224,6 +224,18 @@ export async function openSidebarPage(page) {
   await page.locator('.tcr-page .tcr-section').first().waitFor({ timeout: 30_000 });
 }
 
+/** Put every scroll container inside the Settings dialog back at the top. */
+export async function resetScroll(page) {
+  await page.evaluate(() => {
+    const dialog = document.querySelector('[data-shortcut-modal="settings"]');
+    if (!dialog) return;
+    for (const element of [dialog, ...dialog.querySelectorAll('*')]) {
+      if (element.scrollTop) element.scrollTop = 0;
+    }
+  });
+  await page.waitForTimeout(250);
+}
+
 /** Select the diagnostics room and unfold the log tail. */
 export async function openDiagnostics(page) {
   await openRoom(page, LABELS.roomDiagnostics);

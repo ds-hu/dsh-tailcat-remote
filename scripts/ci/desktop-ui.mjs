@@ -11,7 +11,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { chromium } from 'playwright';
-import { assertMaskedAddress, enterRemotePage, LABELS, openDiagnostics } from './page.mjs';
+import { assertMaskedAddress, enterRemotePage, LABELS, openDiagnostics, openRoom, resetScroll, settingsDialog } from './page.mjs';
 
 const url = process.env.DSH_REMOTE_URL;
 if (!url) throw new Error('DSH_REMOTE_URL is required');
@@ -21,7 +21,7 @@ fs.mkdirSync(outDir, { recursive: true });
 
 const browser = await chromium.launch();
 const context = await browser.newContext({
-  viewport: { width: 1440, height: 1600 },
+  viewport: { width: 1440, height: 2000 },
   deviceScaleFactor: 2,
   locale: 'zh-CN',
   colorScheme: 'light',
@@ -39,51 +39,40 @@ try {
   await page.goto(url, { waitUntil: 'domcontentloaded' });
   await enterRemotePage(page);
 
-  const badge = page.locator('.tcr-surface-badge').first();
+  const badge = page.locator('.tcr-surface').first();
   await badge.waitFor({ timeout: 10_000 });
   if ((await badge.innerText()).trim() !== '桌面版') {
     throw new Error(`the panel must badge the desktop profile, got: ${await badge.innerText()}`);
   }
 
-  const hint = page.locator('.tcr-desktop-hint').first();
+  const hint = page.locator('.tcr-hint').filter({ hasText: '托盘' }).first();
   await hint.waitFor({ timeout: 10_000 });
   if (!(await hint.innerText()).includes('托盘')) {
     throw new Error(`the desktop hint must explain the tray lifetime, got: ${await hint.innerText()}`);
   }
 
-  // Diagnostics start folded, so the runtime row has to be opened before it can
-  // be read — the same two clicks a person makes.
+  // The runtime row lives in the diagnostics room, behind its own tab.
   await openDiagnostics(page);
-  const runtimeRow = page.locator('.tcr-row').filter({ hasText: '运行环境' }).first();
+  const runtimeRow = page.locator('.tcr-fact').filter({ hasText: '运行环境' }).first();
   await runtimeRow.waitFor({ timeout: 10_000 });
   if (!(await runtimeRow.innerText()).includes('桌面版')) {
     throw new Error(`diagnostics must name the desktop surface, got: ${await runtimeRow.innerText()}`);
   }
 
   await assertMaskedAddress(page);
-
-  // The assertions above scrolled the dialog to reach folded blocks and the
-  // address; the screenshot documents the top of the page, so scroll back
-  // before shooting. The QR check runs afterwards so it does not scroll the
-  // dialog again mid-shot.
-  await page.evaluate(() => {
-    const section = document.querySelector('.tcr-section');
-    let node = section?.parentElement;
-    while (node && node.scrollHeight <= node.clientHeight) node = node.parentElement;
-    if (node) node.scrollTop = 0;
-  });
+  await openRoom(page, LABELS.roomOverview);
+  await resetScroll(page);
   await page.waitForTimeout(600);
-
-  await page.screenshot({ path: path.join(outDir, '04-desktop.png'), fullPage: true });
+  await settingsDialog(page).screenshot({ path: path.join(outDir, '15-desktop-remote.png') });
 
   const qrToggle = page.getByRole('button', { name: LABELS.showQr, exact: true }).first();
-  if ((await qrToggle.count()) === 0) throw new Error('the pairing card must offer the QR action');
-  if (!(await qrToggle.evaluate((node) => node.classList.contains('tcr-btn-primary')))) {
-    throw new Error('the QR action must stay prominent while the code is hidden');
+  if ((await qrToggle.count()) === 0) throw new Error('the ticket must offer the QR action');
+  if (!(await qrToggle.evaluate((node) => node.classList.contains('tcr-qr-toggle')))) {
+    throw new Error('the QR action must keep its highlighted row while the code is hidden');
   }
   await qrToggle.click();
-  await page.locator('.tcr-qr-wrap').first().waitFor({ timeout: 10_000 });
-  console.log('desktop panel screenshot written to', path.join(outDir, '04-desktop.png'));
+  await page.locator('.tcr-qr-plate').first().waitFor({ timeout: 10_000 });
+  console.log('desktop panel screenshot written to', path.join(outDir, '15-desktop-remote.png'));
 } catch (error) {
   await page.screenshot({ path: path.join(outDir, 'debug-desktop.png') });
   console.error(await page.locator('body').innerText().catch(() => '(no body text)'));

@@ -280,7 +280,7 @@ window.__ModuleLoader__.load({
       title: '远程访问',
       subtitle: '用 tailcat 把这台 Harness 接到任何网络，不开公网端口，也不改入站防火墙。',
       surfaceDesktop: '桌面版',
-      surfaceHint: '桌面版关闭窗口不会中断远程访问；退出桌面应用会断开隧道。',
+      surfaceHint: '桌面版关闭窗口不会中断远程访问，应用会留在系统托盘；从托盘退出会断开隧道。',
       surfaceWeb: 'Web',
       roomsLabel: '远程访问页面',
       roomOverview: '总览',
@@ -305,10 +305,10 @@ window.__ModuleLoader__.load({
       statusError: '异常',
       statusUnknown: '未知',
       factViaRegion: '经由 {name} {id} 中继',
-      factUptime: '已运行{duration}',
+      factUptime: '已运行 {duration}',
       factWaiting: 'tailcat 正在建立隧道',
       factStopped: '隧道已停止，客户端现在连不上',
-      factError: 'tailcat 异常退出，下面保留了最后一条错误',
+      factError: 'tailcat 未能启动，详见诊断',
       factOnline: '隧道在线',
       uptimeSeconds: '{n} 秒',
       uptimeMinutes: '{n} 分钟',
@@ -582,7 +582,7 @@ window.__ModuleLoader__.load({
       title: 'Remote access',
       subtitle: 'Bring this Harness onto any network with tailcat. No public port, no inbound firewall change.',
       surfaceDesktop: 'Desktop',
-      surfaceHint: 'Closing the desktop window keeps remote access alive; quitting the desktop app stops the tunnel.',
+      surfaceHint: 'Closing the desktop window keeps remote access alive; the app stays in the system tray, and quitting from the tray stops the tunnel.',
       surfaceWeb: 'Web',
       roomsLabel: 'Remote access pages',
       roomOverview: 'Overview',
@@ -610,7 +610,7 @@ window.__ModuleLoader__.load({
       factUptime: 'up for {duration}',
       factWaiting: 'tailcat is bringing the tunnel up',
       factStopped: 'The tunnel is stopped, so clients cannot connect',
-      factError: 'tailcat exited with an error; the last line is kept below',
+      factError: 'tailcat failed to start; see Diagnostics',
       factOnline: 'The tunnel is online',
       uptimeSeconds: '{n}s',
       uptimeMinutes: '{n} min',
@@ -1278,6 +1278,23 @@ window.__ModuleLoader__.load({
         letter-spacing: 0.2em;
         color: var(--tcr-ticket-muted);
       }
+      .tcr-barcode {
+        width: 96px;
+        height: 30px;
+        margin-top: auto;
+        flex: 0 0 auto;
+        border-radius: 2px;
+        opacity: 0.55;
+        background: repeating-linear-gradient(
+          90deg,
+          var(--tcr-ticket-ink) 0 1.5px,
+          transparent 1.5px 4px,
+          var(--tcr-ticket-ink) 4px 6px,
+          transparent 6px 8px,
+          var(--tcr-ticket-ink) 8px 9px,
+          transparent 9px 13px
+        );
+      }
       .tcr-ticket-number { font-family: var(--tcr-mono); font-size: 11px; line-height: 1; color: var(--tcr-ticket-muted); }
       .tcr-ticket-side .tcr-ticket-btn { width: 100%; border-color: rgba(244, 239, 230, 0.18); }
       .tcr-ticket-side .tcr-ticket-btn:hover { border-color: rgba(244, 239, 230, 0.3); }
@@ -1504,6 +1521,7 @@ window.__ModuleLoader__.load({
       .tcr-btn:hover:not(:disabled) { background: var(--tcr-hover); }
       .tcr-btn:focus-visible { outline: 2px solid var(--tcr-accent); outline-offset: 2px; }
       .tcr-btn:disabled { opacity: 0.42; cursor: not-allowed; }
+      .tcr-btn-primary:disabled { background: transparent; color: var(--tcr-muted); border-color: var(--tcr-line); }
       .tcr-btn-primary {
         border-color: transparent;
         background: var(--dsw-alias-button-primary-fill, #15181f);
@@ -1713,8 +1731,8 @@ window.__ModuleLoader__.load({
         .tcr-nav { justify-content: space-between; gap: 0; }
         .tcr-tab { flex: 1 1 0; justify-content: center; gap: 6px; padding: 10px 2px 9px; font-size: 12.5px; }
         .tcr-phase { font-size: 24px; }
-        .tcr-hero-actions { width: 100%; margin-top: 10px; margin-left: 0; }
-        .tcr-hero-actions .tcr-btn { flex: 1 1 0; }
+        .tcr-hero-actions { width: 100%; margin-top: 8px; margin-left: 0; }
+        .tcr-hero-actions .tcr-btn { flex: 0 0 auto; }
         .tcr-wire { height: 50px; }
         .tcr-wire-cat { width: 34px; height: 50px; }
         .tcr-wire-device { width: 28px; height: 50px; }
@@ -1732,12 +1750,12 @@ window.__ModuleLoader__.load({
         .tcr-ticket-side::before { top: -7.5px; left: -7.5px; bottom: auto; }
         .tcr-ticket-side::after { top: -7.5px; right: -7.5px; left: auto; bottom: auto; }
         .tcr-ticket-side .tcr-seal { width: 44px; height: 44px; }
+        .tcr-ticket-side .tcr-barcode { width: 64px; height: 20px; margin: 0 0 0 auto; }
         .tcr-ticket-side .tcr-seal svg { width: 24px; height: 24px; }
-        .tcr-ticket-address { flex-basis: 100%; font-size: 12px; }
-        .tcr-ticket-tools { width: 100%; }
+        .tcr-ticket-address { flex-basis: 160px; font-size: 12px; }
         .tcr-ticket-qr { padding: 10px; }
         .tcr-qr-plate { width: 132px; height: 132px; padding: 8px; }
-        .tcr-steps { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+        .tcr-steps { gap: 12px; }
         .tcr-drawer-head {
           grid-template-columns: minmax(0, 1fr) 18px;
           grid-template-areas: 'title chevron' 'summary summary';
@@ -1766,6 +1784,9 @@ window.__ModuleLoader__.load({
         .tcr-recent-row { grid-template-columns: 1.5fr 0.7fr 0.8fr; }
         .tcr-recent-row > :nth-child(4), .tcr-recent-row > :nth-child(5) { display: none; }
         .tcr-footer { flex-direction: column; gap: 4px; }
+      }
+      @container (max-width: 480px) {
+        .tcr-steps { grid-template-columns: minmax(0, 1fr); gap: 14px; }
       }
       @container (max-width: 380px) {
         .tcr-ticket-word { display: none; }
@@ -2799,6 +2820,7 @@ window.__ModuleLoader__.load({
             h('span', { className: 'tcr-seal' }, h(PanelIcon, { size: 30 })),
             h('span', { className: 'tcr-ticket-word' }, t('ticketSealWord')),
             h('span', { className: 'tcr-ticket-number' }, `#${pairing.port ?? '—'}`),
+            h('span', { className: 'tcr-barcode', 'aria-hidden': 'true' }),
           ),
         ),
         h('p', { className: 'tcr-ticket-foot' }, t('addressCredentialHint')),
