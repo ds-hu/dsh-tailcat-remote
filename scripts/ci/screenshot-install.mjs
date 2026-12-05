@@ -3,12 +3,14 @@
  *
  * The plugin is expected to stay usable without a working binary: the overview
  * explains what is missing and the diagnostics room owns the installer, so this
- * run proves the two surfaces agree instead of showing a bare error page.
+ * run proves the two surfaces agree instead of showing a bare error page. The
+ * shots use the full main-area page, not the clipped Settings dialog, so the
+ * empty ticket and the warning row stay in frame together.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { chromium } from 'playwright';
-import { LABELS, enterRemotePage, openRoom, settingsDialog } from './page.mjs';
+import { LABELS, dismissModals, openRoom, openSidebarPage, resetScroll, uiScope, waitForShell } from './page.mjs';
 
 const url = process.env.DSH_INSTALL_URL;
 if (!url) throw new Error('DSH_INSTALL_URL is required');
@@ -18,7 +20,7 @@ fs.mkdirSync(outDir, { recursive: true });
 
 const browser = await chromium.launch();
 const context = await browser.newContext({
-  viewport: { width: 1440, height: 1300 },
+  viewport: { width: 1440, height: 2200 },
   deviceScaleFactor: 2,
   locale: 'zh-CN',
   colorScheme: 'light',
@@ -32,16 +34,21 @@ page.on('pageerror', (error) => console.log('[pageerror]', error.message));
 
 try {
   await page.goto(url, { waitUntil: 'domcontentloaded' });
-  await enterRemotePage(page);
+  await waitForShell(page);
+  await dismissModals(page);
+  await page.evaluate(() => document.fonts.ready);
+  await openSidebarPage(page);
 
   // The banner waits for the first poll that notices the missing binary.
   await page.getByText(LABELS.installMissing, { exact: false }).first().waitFor({ timeout: 30_000 });
+  await resetScroll(page);
   await page.waitForTimeout(600);
-  await settingsDialog(page).screenshot({ path: path.join(outDir, '13-install-banner.png') });
+  await page.screenshot({ path: path.join(outDir, '13-install-banner.png') });
   console.log('captured 13-install-banner.png');
 
   await openRoom(page, LABELS.roomDiagnostics);
-  const panel = settingsDialog(page).locator('[data-testid="install-panel"]').first();
+  const surface = await uiScope(page);
+  const panel = surface.locator('[data-testid="install-panel"]').first();
   await panel.waitFor({ timeout: 10_000 });
   await panel.scrollIntoViewIfNeeded();
   await page.waitForTimeout(500);

@@ -1,11 +1,14 @@
 /**
  * Capture the README screenshots for the Night Line console.
  *
- * Screenshots are taken from the real Settings dialog so the token handoff is
- * visible: the panel must look native in the shell, not like a bundled mock.
- * Element shots are used for the ticket and the post-quantum callout, the two
- * pieces a reader scans first; room shots use the dialog frame so the room strip
- * and the surrounding chrome stay in frame.
+ * The desktop shots use the main-area page behind the optional sidebar row, not
+ * the 800px Settings dialog: the dialog is a peephole, and a README needs the
+ * whole room (hero, ticket, warning, steps) in one frame. The mobile shots use
+ * the Settings dialog because that is the only door on a phone.
+ *
+ * Every shot starts by resetting the console's own scroll container, so an
+ * earlier interaction (opening a drawer, scrolling to the log) can never leak
+ * into a later frame.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -13,13 +16,16 @@ import { chromium } from 'playwright';
 import {
   LABELS,
   assertMaskedAddress,
-  enterRemotePage,
+  dismissModals,
+  openDiagnostics,
   openDrawer,
+  openRemoteSection,
   openRoom,
   openSidebarPage,
   resetScroll,
-  settingsDialog,
   setTheme,
+  uiScope,
+  waitForShell,
 } from './page.mjs';
 
 const url = process.env.DSH_URL;
@@ -30,7 +36,7 @@ fs.mkdirSync(outDir, { recursive: true });
 
 const browser = await chromium.launch();
 const context = await browser.newContext({
-  viewport: { width: 1440, height: 2000 },
+  viewport: { width: 1440, height: 2200 },
   deviceScaleFactor: 2,
   locale: 'zh-CN',
   colorScheme: 'light',
@@ -45,37 +51,42 @@ page.on('pageerror', (error) => console.log('[pageerror]', error.message));
 const shot = async (name) => {
   await resetScroll(page);
   await page.waitForTimeout(500);
-  await settingsDialog(page).screenshot({ path: path.join(outDir, name) });
+  await page.screenshot({ path: path.join(outDir, name) });
   console.log('captured', name);
 };
 
 try {
   await page.goto(url, { waitUntil: 'domcontentloaded' });
-  await enterRemotePage(page);
+  await waitForShell(page);
+  await dismissModals(page);
   await page.evaluate(() => document.fonts.ready);
-  await assertMaskedAddress(page);
-  await openRoom(page, LABELS.roomOverview);
+  await openSidebarPage(page);
 
-  // 01: the calm first screen. Quiet, amber tick, the ticket, the warning.
+  await setTheme(page, 'light');
+  await openRoom(page, LABELS.roomOverview);
+  await assertMaskedAddress(page);
+
+  // 01: the calm first screen in one frame.
   await shot('01-overview-light.png');
 
   // 02: the ticket alone, the one bold object in the room.
-  const ticket = settingsDialog(page).locator('[data-testid="ticket"]').first();
+  const surface = await uiScope(page);
+  const ticket = surface.locator('[data-testid="ticket"]').first();
   await ticket.scrollIntoViewIfNeeded();
   await page.waitForTimeout(300);
   await ticket.screenshot({ path: path.join(outDir, '02-ticket-light.png') });
   console.log('captured 02-ticket-light.png');
 
   // 03: the QR action sits above the manual forward, so Easy DSH scans first.
-  await page.getByRole('button', { name: LABELS.showQr, exact: true }).first().click();
+  await surface.getByRole('button', { name: LABELS.showQr, exact: true }).first().click();
   await page.waitForTimeout(500);
   await ticket.screenshot({ path: path.join(outDir, '03-qr-light.png') });
   console.log('captured 03-qr-light.png');
-  await page.getByRole('button', { name: LABELS.hideQr, exact: true }).first().click();
+  await surface.getByRole('button', { name: LABELS.hideQr, exact: true }).first().click();
   await page.waitForTimeout(300);
 
   // 04: the post-quantum callout is the only violet object.
-  const pq = settingsDialog(page).locator('[data-testid="pq-warning"]').first();
+  const pq = surface.locator('[data-testid="pq-warning"]').first();
   await pq.scrollIntoViewIfNeeded();
   await page.waitForTimeout(300);
   await pq.screenshot({ path: path.join(outDir, '04-pq-warning.png') });
@@ -90,25 +101,31 @@ try {
   await setTheme(page, 'light');
   await openRoom(page, LABELS.roomSettings);
   await openDrawer(page, 'tunnel');
-  await resetScroll(page);
   await shot('06-settings-light.png');
   await setTheme(page, 'dark');
   await shot('07-settings-dark.png');
 
   // 08: diagnostics keeps the facts, history and log tail out of the way.
   await setTheme(page, 'light');
-  await openRoom(page, LABELS.roomDiagnostics);
+  await openDiagnostics(page);
   await shot('08-diagnostics-light.png');
+
+  // 12: the sidebar row page at a normal desktop height, for the README hero.
+  await page.setViewportSize({ width: 1440, height: 1200 });
+  await openRoom(page, LABELS.roomOverview);
+  await shot('12-sidebar-page.png');
 
   // 09-11: the narrow screen is not an afterthought.
   await page.setViewportSize({ width: 390, height: 844 });
+  await openRemoteSection(page);
   await openRoom(page, LABELS.roomOverview);
   await resetScroll(page);
-  await page.waitForTimeout(500);
+  await page.waitForTimeout(400);
   await page.screenshot({ path: path.join(outDir, '09-mobile-overview.png') });
   console.log('captured 09-mobile-overview.png');
 
-  const mobileTicket = settingsDialog(page).locator('[data-testid="ticket"]').first();
+  const mobileSurface = await uiScope(page);
+  const mobileTicket = mobileSurface.locator('[data-testid="ticket"]').first();
   await mobileTicket.scrollIntoViewIfNeeded();
   await page.waitForTimeout(400);
   await page.screenshot({ path: path.join(outDir, '10-mobile-ticket.png') });
@@ -116,19 +133,11 @@ try {
 
   await openRoom(page, LABELS.roomSettings);
   await openDrawer(page, 'access');
-  await settingsDialog(page).locator('[data-testid="drawer-access"]').first().scrollIntoViewIfNeeded();
+  await mobileSurface.locator('[data-testid="drawer-access"]').first().scrollIntoViewIfNeeded();
   await setTheme(page, 'dark');
   await page.waitForTimeout(500);
   await page.screenshot({ path: path.join(outDir, '11-mobile-settings-dark.png') });
   console.log('captured 11-mobile-settings-dark.png');
-
-  // 12: the optional sidebar row opens the same console as a main-area page.
-  await page.setViewportSize({ width: 1440, height: 1200 });
-  await setTheme(page, 'light');
-  await openSidebarPage(page);
-  await page.waitForTimeout(800);
-  await page.screenshot({ path: path.join(outDir, '12-sidebar-page.png') });
-  console.log('captured 12-sidebar-page.png');
 } catch (error) {
   await page.screenshot({ path: path.join(outDir, 'debug.png') });
   console.error(await page.locator('body').innerText());

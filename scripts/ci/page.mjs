@@ -148,9 +148,22 @@ export async function openRemotePage(page) {
   }
 }
 
-/** Select one of the three rooms. */
+/**
+ * The surface currently showing the console: the Settings dialog when it is on
+ * top, otherwise the main-area page opened from the sidebar row.
+ */
+export async function uiScope(page) {
+  const dialog = settingsDialog(page);
+  if (await dialog.isVisible().catch(() => false)) return dialog;
+  const pageSurface = page.locator('.tcr-page');
+  if ((await pageSurface.count()) > 0) return pageSurface.first();
+  return dialog;
+}
+
+/** Select one of the three rooms on whichever surface is showing. */
 export async function openRoom(page, label) {
-  const tab = settingsDialog(page).getByRole('tab', { name: label, exact: true }).first();
+  const scope = await uiScope(page);
+  const tab = scope.getByRole('tab', { name: label, exact: true }).first();
   await tab.waitFor({ timeout: 10_000 });
   await tab.click();
   await page.waitForTimeout(350);
@@ -158,7 +171,8 @@ export async function openRoom(page, label) {
 
 /** Expand one settings drawer by id (`tunnel`, `relay`, `address`, `access`, `automation`). */
 export async function openDrawer(page, id) {
-  const drawer = settingsDialog(page).locator(`[data-testid="drawer-${id}"]`).first();
+  const scope = await uiScope(page);
+  const drawer = scope.locator(`[data-testid="drawer-${id}"]`).first();
   await drawer.waitFor({ timeout: 10_000 });
   if ((await drawer.getAttribute('data-open')) !== 'true') {
     await drawer.locator('.tcr-drawer-head').click();
@@ -224,22 +238,23 @@ export async function openSidebarPage(page) {
   await page.locator('.tcr-page .tcr-section').first().waitFor({ timeout: 30_000 });
 }
 
-/** Put every scroll container inside the Settings dialog back at the top. */
+/** Put the console (dialog or main-area page) back at the top. */
 export async function resetScroll(page) {
   await page.evaluate(() => {
-    const dialog = document.querySelector('[data-shortcut-modal="settings"]');
-    if (!dialog) return;
-    for (const element of [dialog, ...dialog.querySelectorAll('*')]) {
-      if (element.scrollTop) element.scrollTop = 0;
+    window.scrollTo(0, 0);
+    for (const root of document.querySelectorAll('[data-shortcut-modal="settings"], .tcr-page')) {
+      for (const element of [root, ...root.querySelectorAll('*')]) {
+        if (element.scrollTop) element.scrollTop = 0;
+      }
     }
   });
-  await page.waitForTimeout(250);
+  await page.waitForTimeout(300);
 }
 
 /** Select the diagnostics room and unfold the log tail. */
 export async function openDiagnostics(page) {
   await openRoom(page, LABELS.roomDiagnostics);
-  const details = settingsDialog(page).locator('details.tcr-log').first();
+  const details = (await uiScope(page)).locator('details.tcr-log').first();
   await details.waitFor({ timeout: 10_000 });
   await details.locator('summary').click();
   await details.locator('.tcr-log-body').first().waitFor({ timeout: 10_000 });
@@ -248,7 +263,7 @@ export async function openDiagnostics(page) {
 /** Assert the address starts masked, reveals on demand, and hides again. */
 export async function assertMaskedAddress(page) {
   await openRoom(page, LABELS.roomOverview);
-  const address = settingsDialog(page).locator('.tcr-ticket-address').first();
+  const address = (await uiScope(page)).locator('.tcr-ticket-address').first();
   await address.waitFor({ timeout: 10_000 });
   const masked = (await address.innerText()).trim();
   if (!/^\*{8,}$/.test(masked)) {
