@@ -1,7 +1,25 @@
+/**
+ * Capture the README screenshots for the Night Line console.
+ *
+ * Screenshots are taken from the real Settings dialog so the token handoff is
+ * visible: the panel must look native in the shell, not like a bundled mock.
+ * Element shots are used for the ticket and the post-quantum callout, the two
+ * pieces a reader scans first; room shots use the dialog frame so the room strip
+ * and the surrounding chrome stay in frame.
+ */
 import fs from 'node:fs';
 import path from 'node:path';
 import { chromium } from 'playwright';
-import { assertMaskedAddress, enterRemotePage, openSidebarPage, settingsDialog } from './page.mjs';
+import {
+  LABELS,
+  assertMaskedAddress,
+  enterRemotePage,
+  openDrawer,
+  openRoom,
+  openSidebarPage,
+  settingsDialog,
+  setTheme,
+} from './page.mjs';
 
 const url = process.env.DSH_URL;
 if (!url) throw new Error('DSH_URL is required');
@@ -23,40 +41,95 @@ page.on('console', (message) => {
 });
 page.on('pageerror', (error) => console.log('[pageerror]', error.message));
 
-await page.goto(url, { waitUntil: 'domcontentloaded' });
-try {
-  await enterRemotePage(page);
-  await assertMaskedAddress(page);
-  const tabs = settingsDialog(page).getByRole('tab');
-  if ((await tabs.count()) !== 6) {
-    throw new Error(`expected six settings channels, got ${await tabs.count()}`);
-  }
-  await page.locator('.tcr-console').first().waitFor({ timeout: 10_000 });
+const shot = async (name) => {
+  await page.waitForTimeout(500);
+  await settingsDialog(page).screenshot({ path: path.join(outDir, name) });
+  console.log('captured', name);
+};
 
-  await page.waitForTimeout(1_000);
+try {
+  await page.goto(url, { waitUntil: 'domcontentloaded' });
+  await enterRemotePage(page);
+  await page.evaluate(() => document.fonts.ready);
+  await assertMaskedAddress(page);
+  await openRoom(page, LABELS.roomOverview);
+
+  // 01: the calm first screen. Quiet, amber tick, the ticket, the warning.
+  await shot('01-overview-light.png');
+
+  // 02: the ticket alone, the one bold object in the room.
+  const ticket = settingsDialog(page).locator('[data-testid="ticket"]').first();
+  await ticket.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(300);
+  await ticket.screenshot({ path: path.join(outDir, '02-ticket-light.png') });
+  console.log('captured 02-ticket-light.png');
+
+  // 03: the QR action sits above the manual forward, so Easy DSH scans first.
+  await page.getByRole('button', { name: LABELS.showQr, exact: true }).first().click();
+  await page.waitForTimeout(500);
+  await ticket.screenshot({ path: path.join(outDir, '03-qr-light.png') });
+  console.log('captured 03-qr-light.png');
+  await page.getByRole('button', { name: LABELS.hideQr, exact: true }).first().click();
+  await page.waitForTimeout(300);
+
+  // 04: the post-quantum callout is the only violet object.
+  const pq = settingsDialog(page).locator('[data-testid="pq-warning"]').first();
+  await pq.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(300);
+  await pq.screenshot({ path: path.join(outDir, '04-pq-warning.png') });
+  console.log('captured 04-pq-warning.png');
+
+  // 05: the same room after the owner turns the theme.
+  await setTheme(page, 'dark');
+  await openRoom(page, LABELS.roomOverview);
+  await shot('05-overview-dark.png');
+
+  // 06 + 07: settings, where each drawer saves on its own.
+  await setTheme(page, 'light');
+  await openRoom(page, LABELS.roomSettings);
+  await openDrawer(page, 'tunnel');
+  await shot('06-settings-light.png');
+  await setTheme(page, 'dark');
+  await shot('07-settings-dark.png');
+
+  // 08: diagnostics keeps the facts, history and log tail out of the way.
+  await setTheme(page, 'light');
+  await openRoom(page, LABELS.roomDiagnostics);
+  await shot('08-diagnostics-light.png');
+
+  // 09-11: the narrow screen is not an afterthought.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openRoom(page, LABELS.roomOverview);
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: path.join(outDir, '09-mobile-overview.png') });
+  console.log('captured 09-mobile-overview.png');
+
+  const mobileTicket = settingsDialog(page).locator('[data-testid="ticket"]').first();
+  await mobileTicket.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: path.join(outDir, '10-mobile-ticket.png') });
+  console.log('captured 10-mobile-ticket.png');
+
+  await openRoom(page, LABELS.roomSettings);
+  await openDrawer(page, 'access');
+  await setTheme(page, 'dark');
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: path.join(outDir, '11-mobile-settings-dark.png') });
+  console.log('captured 11-mobile-settings-dark.png');
+
+  // 12: the optional sidebar row opens the same console as a main-area page.
+  await page.setViewportSize({ width: 1440, height: 1200 });
+  await setTheme(page, 'light');
+  await openSidebarPage(page);
+  await page.waitForTimeout(800);
+  await page.screenshot({ path: path.join(outDir, '12-sidebar-page.png') });
+  console.log('captured 12-sidebar-page.png');
 } catch (error) {
   await page.screenshot({ path: path.join(outDir, 'debug.png') });
   console.error(await page.locator('body').innerText());
   throw error;
+} finally {
+  await browser.close();
 }
 
-await settingsDialog(page).getByRole('tab', { name: '安全', exact: true }).click();
-const security = settingsDialog(page).locator('.tcr-pagebody').first();
-await security.waitFor({ timeout: 10_000 });
-await page.waitForTimeout(500);
-await settingsDialog(page).screenshot({ path: path.join(outDir, '02-security.png') });
-
-// The optional sidebar row opens the same section as a main-area page; capture
-// that wider layout so the shortcut is documented by the screenshots too. The
-// taller viewport keeps the Interface card whole instead of clipping its hint.
-await openSidebarPage(page);
-await page.setViewportSize({ width: 1440, height: 1700 });
-await page.waitForTimeout(800);
-await page.setViewportSize({ width: 1440, height: 1150 });
-  await page.waitForTimeout(400);
-  await page.screenshot({ path: path.join(outDir, '05-panel.png') });
-console.log('sidebar page screenshot written');
-
-
-await browser.close();
 console.log('screenshots written to', outDir);

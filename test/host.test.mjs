@@ -149,8 +149,8 @@ test('the panel exposes the tailcat server settings through one validated action
   assert.match(settings, /extraTargets/);
 
   const client = read('client.js');
-  assert.match(client, /navOverview/);
-  assert.match(client, /navDiagnostics/);
+  assert.match(client, /roomOverview/);
+  assert.match(client, /roomDiagnostics/);
   assert.match(client, /const ROOMS = \[/);
   assert.match(client, /act\('settings'/);
   assert.match(client, /initialPage/);
