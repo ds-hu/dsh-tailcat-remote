@@ -1494,10 +1494,10 @@ window.__ModuleLoader__.load({
         box-shadow: 0 1px 2px rgba(0, 0, 0, 0.22);
         transition: transform 0.15s ease;
       }
-      .tcr-switch[aria-checked='true'] { border-color: transparent; background: var(--dsw-alias-brand-primary, #15181f); }
+      .tcr-switch[aria-checked='true'] { border-color: transparent; background: var(--tcr-accent-fill); }
       .tcr-switch[aria-checked='true']::after {
         transform: translateX(16px);
-        background: var(--dsw-alias-label-primary-foreground, #ffffff);
+        background: #201607;
       }
       .tcr-switch:focus-visible { outline: 2px solid var(--tcr-accent); outline-offset: 2px; }
       .tcr-switch:disabled { opacity: 0.45; cursor: not-allowed; }
