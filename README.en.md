@@ -198,6 +198,7 @@ The full threat model, limitations, and checklist are in [Security](docs/SECURIT
 - [Technical notes](docs/TECHNICAL.md): door, supervisor, request path, lifecycle, failure modes.
 - [Host ↔ panel contract](docs/CONTRACT.md): JSON API, state fields, error codes.
 - [Security](docs/SECURITY.md): trust boundaries, credentials, rotation, limitations.
+- [Design scope](docs/SCOPE.md) (Chinese): the two jobs this plugin does, the deviations kept on purpose, and the checks before changing code.
 - [NOTICE](NOTICE): qrcode-generator and tailcat attribution.
 
 ## License

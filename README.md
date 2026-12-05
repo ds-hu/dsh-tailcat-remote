@@ -195,6 +195,7 @@ dsh plugin --profile web add @ds-hu/dsh-tailcat-remote
 
 ## 文档
 
+- [设计意图与边界](docs/SCOPE.md)：只做哪两件事、哪些偏离被有意保留、改代码前的检查。
 - [技术说明](docs/TECHNICAL.md)：door、supervisor、请求路径、生命周期、失败模式。
 - [Host ↔ 面板契约](docs/CONTRACT.md)：JSON API、状态字段、错误码。
 - [安全说明](docs/SECURITY.md)：信任边界、凭据、轮换、已知限制。
