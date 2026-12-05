@@ -162,7 +162,7 @@ test('the snapshot keeps the panel contract while the core owns the data', () =>
     const remote = makeRemote({ webPort: 3080 });
     const snapshot = remote.snapshot();
     assert.equal(snapshot.plugin.name, '@ds-hu/dsh-tailcat-remote');
-    assert.match(snapshot.plugin.version, /^0\.5\.0$/);
+    assert.match(snapshot.plugin.version, /^0\.5\.1$/);
     assert.deepEqual(snapshot.web, { protocol: 'http:', port: 3080 });
     assert.equal(snapshot.config.port, 13080);
     assert.equal(snapshot.door.phase, 'stopped');
