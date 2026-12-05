@@ -336,9 +336,18 @@ test('the overview renders three rooms, the live status, the ticket and the warn
   assert.ok(byClass(view.tree(), 'tcr-wire'), 'the tail line renders');
   assert.equal(byClass(view.tree(), 'tcr-qr-plate'), undefined, 'the QR code stays opt-in');
 
+  assert.ok(text.includes('显示二维码'), 'the QR action is visible on the ticket');
+  assert.ok(text.indexOf('显示二维码') < text.indexOf('手动转发'), 'the QR row sits above the manual command');
+  assert.ok(text.includes('手动连接：在客户端运行 tailcat forward'), 'the manual path stays explained');
+
   assert.ok(text.includes('您目前还没有开启后量子时代加密'), 'the post-quantum warning uses the exact title');
   assert.ok(byTestId(view.tree(), 'pq-warning'), 'the warning is marked for the screenshot pass');
-  assert.ok(text.includes('接入这台 Harness'), 'the three client steps follow');
+  assert.ok(text.includes('安装 Easy DSH'), 'the client steps recommend Easy DSH');
+  assert.ok(text.includes('下载 Easy DSH'));
+  assert.ok(text.includes('扫码或粘贴地址'));
+  assert.ok(text.includes('打开 Harness'));
+  const download = flatten(view.tree()).find((node) => node?.type === 'a' && node.props?.href === 'https://github.com/ds-hu/easy-dsh/releases');
+  assert.ok(download, 'the recommended client links to its releases');
   assert.deepEqual([...view.missingKeys], [], 'every translation key exists');
 });
 
@@ -417,6 +426,16 @@ test('the diagnostics room keeps facts, the installer, history and logs', async 
   const details = flatten(view.tree()).filter((node) => node?.type === 'details');
   assert.equal(details.length, 1, 'the log tail stays folded');
   assert.equal(details[0].props.open, undefined, 'the log details is closed');
+});
+
+test('the steps mention the allow-list only when it is enforced', async () => {
+  const plain = await renderSection(okResponse(snapshot));
+  assert.equal(plain.text().includes('白名单已开启'), false);
+
+  const guarded = JSON.parse(JSON.stringify(snapshot));
+  guarded.devices = { ...guarded.devices, allow: ['ssh-ed25519 AAAA test'], enforced: true, count: 1 };
+  const view = await renderSection(okResponse(guarded));
+  assert.ok(view.text().includes('白名单已开启'), 'the client is told to publish its key first');
 });
 
 test('a custom map that clients must repeat renders the client environment variable', async () => {

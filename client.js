@@ -354,15 +354,17 @@ window.__ModuleLoader__.load({
       copy: '复制',
       copied: '已复制',
       copyFailed: '复制失败，请手动选择文本',
-      commandLabel: '客户端运行',
+      commandLabel: '手动转发',
       localLabel: '本机地址',
       openLocal: '打开',
       qrAlt: '配对二维码',
       qrUnavailable: '二维码生成失败，请直接复制地址。',
-      qrHint: '扫码把地址带到客户端。',
+      qrHint: 'Easy DSH 会自己建立隧道；没有它时用下面的手动转发。',
       qrCustomMapHint: '二维码只包含地址；客户端还要设置同一个 DERP map。',
       qrToggleShow: '显示二维码',
       qrToggleHide: '隐藏二维码',
+      qrEasyDsh: '推荐用 Easy DSH 扫码',
+      manualHint: '手动连接：在客户端运行 tailcat forward，再用浏览器打开本机地址。',
       addressHiddenHint: '地址默认遮罩；复制按钮始终复制完整值。',
       addressCredentialHint: '地址就是凭据：拿到地址和映射端口的人可以直接打开这台 Harness。不要公开，也不要放进截图。',
       ticketEphemeral: '临时地址：重启后地址会变，客户端需要重新配对。',
@@ -379,14 +381,14 @@ window.__ModuleLoader__.load({
       pqOnInline: '后量子握手已开启（ML-KEM-768）',
 
       stepTitle: '接入这台 Harness',
-      step1Title: '安装 tailcat 客户端',
-      step1Body: '在客户端设备上安装 tailcat；macOS 也可以用 Homebrew。',
-      step1Link: '官方安装说明',
-      step2Title: '建立转发',
-      step2Body: '在客户端运行这条命令，把远程端口带到本机。',
-      step2Pending: '隧道上线后，这里会出现转发命令。',
-      step3Title: '打开页面',
-      step3Body: '用客户端浏览器打开本机地址。地址即凭据，不需要再登录。',
+      step1Title: '安装 Easy DSH',
+      step1Body: 'Android、iOS、macOS 与 Windows 都有安装包；它是社区的第三方客户端。',
+      step1Link: '下载 Easy DSH',
+      step2Title: '扫码或粘贴地址',
+      step2Body: '在 Easy DSH 里选「插件连接」，扫二维码，或粘贴 tc 地址；隧道由它自己建立。',
+      step2Whitelist: '白名单已开启：先把这台设备的公钥加入设备白名单，否则连接会被拒绝。',
+      step3Title: '打开 Harness',
+      step3Body: '延迟稳定后直接打开。没有 Easy DSH 时，用票根里的手动转发。',
 
       installTitle: '安装 tailcat',
       installBody: '受管安装器会下载官方二进制并校验 SHA-256，只写入插件自己的数据目录，不碰系统 tailcat。',
@@ -654,15 +656,17 @@ window.__ModuleLoader__.load({
       copy: 'Copy',
       copied: 'Copied',
       copyFailed: 'Copy failed; select the text manually',
-      commandLabel: 'Run on the client',
+      commandLabel: 'Manual forward',
       localLabel: 'Local address',
       openLocal: 'Open',
       qrAlt: 'Pairing QR code',
       qrUnavailable: 'Could not render the QR code; copy the address instead.',
-      qrHint: 'Scan to carry the address to the client.',
+      qrHint: 'Easy DSH opens the tunnel itself; without it, use the manual forward below.',
       qrCustomMapHint: 'The QR code only carries the address; the client also needs the same DERP map.',
       qrToggleShow: 'Show QR code',
       qrToggleHide: 'Hide QR code',
+      qrEasyDsh: 'Scan with Easy DSH',
+      manualHint: 'Manual connection: run tailcat forward on the client, then open the local address in a browser.',
       addressHiddenHint: 'The address is masked; Copy always copies the full value.',
       addressCredentialHint:
         'The address is the credential: anyone with it and a mapped port can open this Harness. Do not publish it or leave it in screenshots.',
@@ -680,14 +684,14 @@ window.__ModuleLoader__.load({
       pqOnInline: 'Post-quantum handshake is on (ML-KEM-768)',
 
       stepTitle: 'Connect to this Harness',
-      step1Title: 'Install the tailcat client',
-      step1Body: 'Install tailcat on the client device; Homebrew works on macOS too.',
-      step1Link: 'Installation guide',
-      step2Title: 'Open the forward',
-      step2Body: 'Run this command on the client to bring the remote port local.',
-      step2Pending: 'The forward command appears here once the tunnel is online.',
-      step3Title: 'Open the page',
-      step3Body: 'Open the local address in the client browser. The address is the credential; no login step.',
+      step1Title: 'Install Easy DSH',
+      step1Body: 'Installers exist for Android, iOS, macOS and Windows; it is a community client.',
+      step1Link: 'Download Easy DSH',
+      step2Title: 'Scan or paste the address',
+      step2Body: 'In Easy DSH choose Plugin connection, scan the QR code, or paste the tc address; it opens the tunnel on its own.',
+      step2Whitelist: 'The allow-list is on: add this device key first, or the connection is refused.',
+      step3Title: 'Open the Harness',
+      step3Body: 'Open it once latency settles. Without Easy DSH, use the manual forward on the ticket.',
 
       installTitle: 'Install tailcat',
       installBody:
@@ -1211,18 +1215,46 @@ window.__ModuleLoader__.load({
       .tcr-ticket-note { font-size: 11px; line-height: 1.55; color: var(--tcr-ticket-muted); overflow-wrap: anywhere; }
       .tcr-ticket-note code { font-family: var(--tcr-mono); color: var(--tcr-ticket-ink); }
       .tcr-ticket-foot { font-size: 11.5px; line-height: 1.6; color: var(--tcr-muted); }
+      .tcr-qr-toggle {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        width: 100%;
+        min-height: 34px;
+        padding: 8px 10px;
+        border: 1px solid color-mix(in srgb, var(--tcr-accent-fill) 42%, transparent);
+        border-radius: 8px;
+        background: color-mix(in srgb, var(--tcr-accent-fill) 11%, transparent);
+        color: var(--tcr-accent-fill);
+        font: inherit;
+        font-size: 12px;
+        font-weight: 600;
+        line-height: 1;
+        text-align: left;
+        cursor: pointer;
+        transition: background 0.12s ease, border-color 0.12s ease;
+      }
+      .tcr-qr-toggle:hover { background: color-mix(in srgb, var(--tcr-accent-fill) 17%, transparent); border-color: color-mix(in srgb, var(--tcr-accent-fill) 60%, transparent); }
+      .tcr-qr-toggle:focus-visible { outline: 2px solid var(--tcr-accent-fill); outline-offset: 2px; }
+      .tcr-qr-toggle svg:last-child { margin-left: auto; transition: transform 0.15s ease; }
+      .tcr-qr-toggle[aria-expanded='true'] svg:last-child { transform: rotate(180deg); }
+      .tcr-qr-toggle-text { letter-spacing: 0.01em; }
       .tcr-ticket-qr {
-        grid-column: 1 / -1;
         display: flex;
         align-items: flex-start;
-        gap: 16px;
+        gap: 14px;
         flex-wrap: wrap;
-        padding: 14px 20px 18px;
-        border-top: 1.5px dashed var(--tcr-ticket-line);
+        padding: 12px;
+        border: 1px dashed var(--tcr-ticket-line);
+        border-radius: 10px;
+        background: rgba(244, 239, 230, 0.05);
       }
       .tcr-qr-plate { width: 156px; height: 156px; flex: 0 0 auto; padding: 10px; border-radius: 10px; background: #ffffff; }
       .tcr-qr-plate svg { display: block; width: 100%; height: 100%; }
-      .tcr-qr-note { max-width: 32ch; padding-top: 4px; font-size: 11.5px; line-height: 1.55; color: var(--tcr-ticket-muted); }
+      .tcr-qr-copy { display: flex; flex-direction: column; gap: 6px; min-width: 0; max-width: 30ch; padding-top: 2px; }
+      .tcr-qr-note { font-size: 11px; line-height: 1.55; color: var(--tcr-ticket-muted); overflow-wrap: anywhere; }
+      .tcr-qr-note code { font-family: var(--tcr-mono); color: var(--tcr-ticket-ink); }
+      .tcr-qr-caption { margin: 0; font-size: 12px; font-weight: 600; line-height: 1.4; color: var(--tcr-ticket-ink); }
       .tcr-ticket-empty { display: flex; flex-direction: column; gap: 5px; padding: 26px 20px; }
       .tcr-ticket-empty-title { font-family: var(--tcr-display); font-size: 17px; line-height: 1.3; color: var(--tcr-ticket-ink); }
       .tcr-ticket-empty-body { font-size: 12px; line-height: 1.6; color: var(--tcr-ticket-muted); }
@@ -1294,6 +1326,7 @@ window.__ModuleLoader__.load({
       .tcr-section-title { margin: 0; font-family: var(--tcr-display); font-size: 19px; line-height: 1.3; font-weight: 600; letter-spacing: -0.01em; color: var(--tcr-ink); }
       .tcr-step-title { font-size: 13px; font-weight: 600; line-height: 1.45; color: var(--tcr-ink); }
       .tcr-step-body { font-size: 12px; line-height: 1.6; color: var(--tcr-muted); }
+      .tcr-step-warn { margin-top: 7px; font-size: 11.5px; line-height: 1.55; color: var(--dsw-alias-state-warn-primary, #b45309); }
       .tcr-step-link {
         display: inline-flex;
         align-items: center;
@@ -1700,11 +1733,10 @@ window.__ModuleLoader__.load({
         .tcr-ticket-side::after { top: -7.5px; right: -7.5px; left: auto; bottom: auto; }
         .tcr-ticket-side .tcr-seal { width: 44px; height: 44px; }
         .tcr-ticket-side .tcr-seal svg { width: 24px; height: 24px; }
-        .tcr-ticket-side .tcr-ticket-btn { width: auto; margin-left: auto; border-color: transparent; }
         .tcr-ticket-address { flex-basis: 100%; font-size: 12px; }
         .tcr-ticket-tools { width: 100%; }
-        .tcr-ticket-qr { padding: 14px 16px 16px; }
-        .tcr-qr-plate { width: 132px; height: 132px; }
+        .tcr-ticket-qr { padding: 10px; }
+        .tcr-qr-plate { width: 132px; height: 132px; padding: 8px; }
         .tcr-steps { grid-template-columns: minmax(0, 1fr); gap: 14px; }
         .tcr-drawer-head {
           grid-template-columns: minmax(0, 1fr) 18px;
@@ -2689,6 +2721,38 @@ window.__ModuleLoader__.load({
                 }),
               ),
             ),
+            h(
+              'button',
+              {
+                type: 'button',
+                className: 'tcr-qr-toggle',
+                'aria-expanded': showQr ? 'true' : 'false',
+                'aria-controls': 'tcr-ticket-qr',
+                onClick: () => setShowQr((current) => !current),
+              },
+              h(QrIcon),
+              h('span', { className: 'tcr-qr-toggle-text' }, showQr ? t('qrToggleHide') : t('qrToggleShow')),
+              h(ChevronIcon),
+            ),
+            showQr
+              ? h(
+                  'div',
+                  { className: 'tcr-ticket-qr', id: 'tcr-ticket-qr' },
+                  pairing.qr ? h(QrCode, { matrix: pairing.qr, t }) : h('p', { className: 'tcr-ticket-note' }, t('qrUnavailable')),
+                  h(
+                    'div',
+                    { className: 'tcr-qr-copy' },
+                    h('p', { className: 'tcr-qr-caption' }, t('qrEasyDsh')),
+                    h(
+                      'p',
+                      { className: 'tcr-qr-note' },
+                      relay.custom && relay.needsClientMap ? t('qrCustomMapHint') : t('qrHint'),
+                      relay.needsClientMap && relay.clientEnv ? h('br', null) : null,
+                      relay.needsClientMap && relay.clientEnv ? h('code', null, relay.clientEnv) : null,
+                    ),
+                  ),
+                )
+              : null,
             h('div', { className: 'tcr-ticket-rule' }),
             h('span', { className: 'tcr-ticket-label' }, t('commandLabel')),
             pairing.command
@@ -2718,6 +2782,7 @@ window.__ModuleLoader__.load({
                 t('openLocal'),
               ),
             ),
+            h('p', { className: 'tcr-ticket-note' }, t('manualHint')),
             nearest
               ? h(
                   'p',
@@ -2734,27 +2799,7 @@ window.__ModuleLoader__.load({
             h('span', { className: 'tcr-seal' }, h(PanelIcon, { size: 30 })),
             h('span', { className: 'tcr-ticket-word' }, t('ticketSealWord')),
             h('span', { className: 'tcr-ticket-number' }, `#${pairing.port ?? '—'}`),
-            h(
-              'button',
-              { type: 'button', className: 'tcr-ticket-btn', onClick: () => setShowQr((current) => !current) },
-              h(QrIcon),
-              showQr ? t('qrToggleHide') : t('qrToggleShow'),
-            ),
           ),
-          showQr
-            ? h(
-                'div',
-                { className: 'tcr-ticket-qr' },
-                pairing.qr ? h(QrCode, { matrix: pairing.qr, t }) : h('p', { className: 'tcr-ticket-note' }, t('qrUnavailable')),
-                h(
-                  'p',
-                  { className: 'tcr-qr-note' },
-                  relay.custom && relay.needsClientMap ? t('qrCustomMapHint') : t('qrHint'),
-                  relay.needsClientMap && relay.clientEnv ? h('br', null) : null,
-                  relay.needsClientMap && relay.clientEnv ? h('code', null, relay.clientEnv) : null,
-                ),
-              )
-            : null,
         ),
         h('p', { className: 'tcr-ticket-foot' }, t('addressCredentialHint')),
         showAddress ? null : h('p', { className: 'tcr-ticket-foot' }, t('addressHiddenHint')),
@@ -2794,12 +2839,20 @@ window.__ModuleLoader__.load({
     }
 
     /**
-     * The three ordered client steps. Numbers are real sequence, so they stay.
-     * @param {{ pairing: object|null, t: Function, report: Function }} props - pairing data.
+     * The three ordered client steps. Easy DSH is the recommended client, so the
+     * steps describe its path; the manual tailcat forward stays on the ticket.
+     * @param {{ enforced: boolean, t: Function }} props - allow-list state.
      */
-    function Steps({ pairing, t, report }) {
-      const command = pairing?.command ?? '';
-      const localUrl = pairing ? `http://127.0.0.1:${pairing.localPort}/` : '';
+    function Steps({ enforced, t }) {
+      const step = (number, title, body, extra) =>
+        h(
+          'div',
+          { className: 'tcr-step' },
+          h('span', { className: 'tcr-step-num' }, String(number)),
+          h('span', { className: 'tcr-step-title' }, title),
+          h('span', { className: 'tcr-step-body' }, body),
+          extra ?? null,
+        );
       return h(
         'section',
         { style: { display: 'flex', flexDirection: 'column', gap: '10px' } },
@@ -2807,17 +2860,15 @@ window.__ModuleLoader__.load({
         h(
           'div',
           { className: 'tcr-steps' },
-          h(
-            'div',
-            { className: 'tcr-step' },
-            h('span', { className: 'tcr-step-num' }, '1'),
-            h('span', { className: 'tcr-step-title' }, t('step1Title')),
-            h('span', { className: 'tcr-step-body' }, t('step1Body')),
+          step(
+            1,
+            t('step1Title'),
+            t('step1Body'),
             h(
               'a',
               {
                 className: 'tcr-step-link',
-                href: 'https://github.com/tailscale/tailcat#install',
+                href: 'https://github.com/ds-hu/easy-dsh/releases',
                 target: '_blank',
                 rel: 'noopener noreferrer',
               },
@@ -2825,36 +2876,13 @@ window.__ModuleLoader__.load({
               h(ExternalIcon),
             ),
           ),
-          h(
-            'div',
-            { className: 'tcr-step' },
-            h('span', { className: 'tcr-step-num' }, '2'),
-            h('span', { className: 'tcr-step-title' }, t('step2Title')),
-            h('span', { className: 'tcr-step-body' }, t('step2Body')),
-            command
-              ? h(
-                  'div',
-                  { className: 'tcr-step-code' },
-                  h('code', null, command),
-                  h(CopyButton, { text: command, t, onResult: report, className: 'tcr-btn tcr-btn-ghost tcr-btn-small', iconOnly: true }),
-                )
-              : h('span', { className: 'tcr-step-body' }, t('step2Pending')),
+          step(
+            2,
+            t('step2Title'),
+            t('step2Body'),
+            enforced ? h('span', { className: 'tcr-step-warn' }, t('step2Whitelist')) : null,
           ),
-          h(
-            'div',
-            { className: 'tcr-step' },
-            h('span', { className: 'tcr-step-num' }, '3'),
-            h('span', { className: 'tcr-step-title' }, t('step3Title')),
-            h('span', { className: 'tcr-step-body' }, t('step3Body')),
-            localUrl
-              ? h(
-                  'div',
-                  { className: 'tcr-step-code' },
-                  h('code', null, localUrl),
-                  h(CopyButton, { text: localUrl, t, onResult: report, className: 'tcr-btn tcr-btn-ghost tcr-btn-small', iconOnly: true }),
-                )
-              : null,
-          ),
+          step(3, t('step3Title'), t('step3Body')),
         ),
       );
     }
@@ -3828,7 +3856,7 @@ window.__ModuleLoader__.load({
           report,
         }),
         settings.hybrid === false ? h(PqCallout, { t, onEnable: openPqSettings }) : null,
-        h(Steps, { pairing: snapshot.pairing, t, report }),
+        h(Steps, { enforced: snapshot.devices?.enforced === true, t }),
       );
 
       const settingsRoom = h(
