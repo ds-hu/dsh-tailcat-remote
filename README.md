@@ -199,7 +199,7 @@ dsh plugin --profile web add @ds-hu/dsh-tailcat-remote
 - [技术说明](docs/TECHNICAL.md)：door、supervisor、请求路径、生命周期、失败模式。
 - [Host ↔ 面板契约](docs/CONTRACT.md)：JSON API、状态字段、错误码。
 - [安全说明](docs/SECURITY.md)：信任边界、凭据、轮换、已知限制。
-- [NOTICE](NOTICE)：qrcode-generator 与 tailcat 的第三方归属。
+- [NOTICE](NOTICE)：tailcat、共享核心 `tailcat-webui` 与猫图标的第三方归属。
 
 ## 许可
 

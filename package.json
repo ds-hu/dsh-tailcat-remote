@@ -1,6 +1,6 @@
 {
   "name": "@ds-hu/dsh-tailcat-remote",
-  "version": "0.4.4",
+  "version": "0.5.0",
   "description": "无需登录账号、极其方便的 DSH 远程控制插件",
   "type": "module",
   "publishConfig": {
@@ -64,7 +64,6 @@
   "files": [
     "index.js",
     "src",
-    "vendor",
     "client.js",
     "cordis.patch.yml",
     "locale",
@@ -78,5 +77,8 @@
   "scripts": {
     "test": "node --test",
     "check": "node --check index.js && node --check client.js && node --test"
+  },
+  "dependencies": {
+    "tailcat-webui": "^0.1.0"
   }
 }

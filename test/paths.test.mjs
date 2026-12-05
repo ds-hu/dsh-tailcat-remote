@@ -1,35 +1,62 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
-import { tailcatKeyPath, userConfigDir } from '../src/paths.js';
+import { dataDir, dshHome, doorEndpoint, doorTarget, defaultSocketPath } from '../src/paths.js';
 
-const HOME = path.resolve('/home/example');
+const previousHome = process.env.DSH_HOME;
 
-test('userConfigDir mirrors Go on macOS, Windows, and Linux', () => {
-  assert.equal(userConfigDir('darwin', {}, HOME), path.join(HOME, 'Library', 'Application Support'));
-  const appData = path.resolve('/appdata');
-  assert.equal(userConfigDir('win32', { APPDATA: appData }, HOME), appData);
-  const xdg = path.resolve('/xdg');
-  assert.equal(userConfigDir('linux', { XDG_CONFIG_HOME: xdg }, HOME), xdg);
-  assert.equal(userConfigDir('linux', {}, HOME), path.join(HOME, '.config'));
+/**
+ * @param {string | undefined} value - DSH_HOME to install for the callback.
+ * @param {() => void} run - body.
+ */
+function withHome(value, run) {
+  if (value === undefined) delete process.env.DSH_HOME;
+  else process.env.DSH_HOME = value;
+  try {
+    run();
+  } finally {
+    if (previousHome === undefined) delete process.env.DSH_HOME;
+    else process.env.DSH_HOME = previousHome;
+  }
+}
+
+test('the plugin data lives under the Host DSH_HOME, not the user config root', () => {
+  withHome(path.resolve('/srv/dsh'), () => {
+    assert.equal(dshHome(), path.resolve('/srv/dsh'));
+    assert.equal(dataDir(), path.resolve('/srv/dsh/tailcat-remote'));
+    assert.equal(defaultSocketPath(), path.resolve('/srv/dsh/tailcat-remote.sock'));
+  });
 });
 
-test('tailcatKeyPath places names under the same config root tailcat uses', () => {
-  assert.equal(
-    tailcatKeyPath('dsh-tailcat', 'darwin', {}, HOME),
-    path.join(HOME, 'Library', 'Application Support', 'tailcat', 'keys', 'dsh-tailcat.private.json'),
-  );
-  assert.equal(
-    tailcatKeyPath('dsh-tailcat', 'win32', { APPDATA: path.resolve('/appdata') }, HOME),
-    path.join(path.resolve('/appdata'), 'tailcat', 'keys', 'dsh-tailcat.private.json'),
-  );
-  assert.equal(
-    tailcatKeyPath('dsh-tailcat', 'linux', { XDG_CONFIG_HOME: path.resolve('/xdg') }, HOME),
-    path.join(path.resolve('/xdg'), 'tailcat', 'keys', 'dsh-tailcat.private.json'),
-  );
+test('an unset or blank DSH_HOME falls back to ~/.dsh', () => {
+  withHome(undefined, () => {
+    assert.equal(path.basename(dshHome()), '.dsh');
+  });
+  withHome('   ', () => {
+    assert.equal(path.basename(dshHome()), '.dsh');
+  });
 });
 
-test('tailcatKeyPath treats slash and backslash values as paths from home', () => {
-  assert.equal(tailcatKeyPath('keys/custom', 'linux', {}, HOME), path.resolve(HOME, 'keys/custom'));
-  assert.equal(tailcatKeyPath('keys\\custom', 'win32', {}, HOME), path.resolve(HOME, 'keys\\custom'));
+test('the door defaults to a Unix socket and places its own default path', () => {
+  withHome(path.resolve('/srv/dsh'), () => {
+    assert.deepEqual(doorEndpoint({ listen: 'socket', port: 13080, socketPath: '' }), {
+      mode: 'socket',
+      socketPath: path.resolve('/srv/dsh/tailcat-remote.sock'),
+    });
+    assert.deepEqual(doorEndpoint({ listen: 'socket', port: 13080, socketPath: '/tmp/custom.sock' }), {
+      mode: 'socket',
+      socketPath: '/tmp/custom.sock',
+    });
+  });
+});
+
+test('tcp mode maps the virtual port to the same loopback port', () => {
+  const endpoint = doorEndpoint({ listen: 'tcp', port: 13080, socketPath: '' });
+  assert.deepEqual(endpoint, { mode: 'tcp', port: 13080 });
+  assert.equal(doorTarget(endpoint, 13080), '13080:127.0.0.1:13080');
+});
+
+test('socket mode maps the virtual port to the socket path', () => {
+  const endpoint = { mode: 'socket', socketPath: '/tmp/door.sock' };
+  assert.equal(doorTarget(endpoint, 13080), '13080:/tmp/door.sock');
 });

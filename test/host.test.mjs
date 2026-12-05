@@ -43,10 +43,50 @@ test('package.json points the bundle at that patch and ships every runtime file'
   assert.equal(manifest.dependencies?.['@deepseek-ai/schemastery'], undefined);
   assert.equal(manifest.peerDependencies['@deepseek-ai/schemastery'].startsWith('^3.'), true);
 
-  for (const file of ['index.js', 'client.js', 'src', 'vendor', 'locale', 'icon.svg', 'cordis.patch.yml']) {
+  for (const file of ['index.js', 'client.js', 'src', 'locale', 'icon.svg', 'cordis.patch.yml']) {
     assert.equal(manifest.files.includes(file), true, `${file} must be published`);
   }
   assert.equal(manifest.files.includes('test'), false);
+  assert.equal(manifest.files.includes('vendor'), false, 'the QR vendor moved to the core package');
+});
+
+test('the Host builds on the published tailcat-webui core instead of a private copy', () => {
+  const manifest = JSON.parse(read('package.json'));
+  assert.match(manifest.dependencies?.['tailcat-webui'] ?? '', /^\^0\.1\.0$/, 'the shared core is a runtime dependency');
+  assert.equal(manifest.version, '0.5.0');
+
+  const remote = read('src/remote.js');
+  assert.match(remote, /from 'tailcat-webui\/core'/, 'the core is the only source of tailcat runtime');
+  assert.match(remote, /createTailcatManager/);
+  assert.match(remote, /serveTargetRow/);
+  assert.match(remote, /doorMapping\(\)/);
+
+  for (const moved of [
+    'src/tailcat.js',
+    'src/installer.js',
+    'src/settings.js',
+    'src/preferences.js',
+    'src/devices.js',
+    'src/relay.js',
+    'src/parse.js',
+    'src/serve.js',
+    'src/qr.js',
+  ]) {
+    assert.equal(fs.existsSync(path.join(root, moved)), false, `${moved} moved to the core package`);
+  }
+
+  const src = fs.readdirSync(path.join(root, 'src')).sort();
+  assert.deepEqual(src, [
+    'config.js',
+    'control.js',
+    'door.js',
+    'errors.js',
+    'paths.js',
+    'remote.js',
+    'request.js',
+    'sidebar.js',
+    'surface.js',
+  ]);
 });
 
 test('every locale document is valid JSON and carries the panel metadata', () => {
@@ -72,12 +112,13 @@ test('the client bundle keeps the Settings section and offers the sidebar row as
   assert.equal(client.includes('<div'), false, 'the client is plain React.createElement, not JSX');
 });
 
-test('the sidebar row is a Host preference, not a deployment setting', () => {
-  const preferences = read('src/preferences.js');
-  assert.match(preferences, /sidebarEntry: true/, 'the shortcut is on unless the page turns it off');
+test('the sidebar row is a Host preference in its own store, not deployment config', () => {
+  const sidebar = read('src/sidebar.js');
+  assert.match(sidebar, /sidebarEntry = true/, 'the shortcut is on unless the page turns it off');
+  assert.match(sidebar, /const FILE = 'sidebar\.json'/, 'the Host preference must not share the core preferences file');
 
   const remote = read('src/remote.js');
-  assert.match(remote, /preferences: this\.preferences\.snapshot\(\)/, 'the snapshot carries the switch');
+  assert.match(remote, /preferences: \{ \.\.\.snapshot\.preferences, \.\.\.this\.sidebar\.snapshot\(\) \}/, 'the snapshot carries the switch');
   assert.match(remote, /saveSidebarEntry\(sidebarEntry\)/);
 
   const control = read('src/control.js');
@@ -87,19 +128,14 @@ test('the sidebar row is a Host preference, not a deployment setting', () => {
   assert.equal(config.includes('sidebarEntry'), false, 'the switch is not deployment config');
 });
 
-test('the custom DERP map is an optional panel preference and never rotates the key', () => {
-  const preferences = read('src/preferences.js');
-  assert.match(preferences, /derpMapUrl: ''/, 'the default keeps tailcat’s official map');
-  assert.match(preferences, /setDerpMapUrl/);
-
+test('the custom DERP map is delegated to the shared core and never rotates the key', () => {
   const remote = read('src/remote.js');
-  assert.match(remote, /derpMapUrl: \(\) => this\.effectiveDerpMapUrl\(\)/, 'tailcat reads the live preference');
-  assert.match(remote, /relay: this\.relaySnapshot\(\)/);
-  assert.match(remote, /saveDerpMapUrl\(/);
-  assert.match(remote, /await this\.tailcat\.restart\(\)/, 'a running tunnel restarts to read the new map');
+  assert.match(remote, /saveDerpMapUrl\(mapUrl\)/);
+  assert.match(remote, /await this\.manager\.saveDerpMapUrl\(mapUrl\)/);
 
   const control = read('src/control.js');
   assert.match(control, /case 'derpMap'/);
+  assert.match(control, /saveDerpMapUrl\(body\.derpMapUrl\)/, 'the control route forwards the edit');
 
   const client = read('client.js');
   assert.match(client, /TAILCAT_DERPMAP_URL=/);
@@ -125,13 +161,6 @@ test('the panel labels the desktop profile and explains its tray lifetime', () =
   assert.equal(client.includes('dsh web'), false, 'session-expiry copy must not name one profile');
 });
 
-test('the vendored QR generator keeps its MIT notice and exports the generator', () => {
-  const vendor = read('vendor/qrcode.mjs');
-  assert.match(vendor, /MIT license/);
-  assert.match(vendor, /Kazuhiko Arase/);
-  assert.match(vendor, /export \{ qrcode \}/);
-});
-
 test('the panel exposes the tailcat server settings through one validated action', () => {
   const control = read('src/control.js');
   assert.match(control, /case 'settings'/);
@@ -139,14 +168,13 @@ test('the panel exposes the tailcat server settings through one validated action
   assert.match(control, /rotateAddress\(body\.region\)/);
 
   const remote = read('src/remote.js');
-  assert.match(remote, /settings: \(\) => this\.effectiveSettings\(\)/);
   assert.match(remote, /saveSettings\(patch\)/);
-  assert.match(remote, /restoreSettings\(previousOverrides\)/);
-  assert.match(remote, /settings: this\.settingsSnapshot\(\)/);
+  assert.match(remote, /await this\.manager\.saveSettings\(patch\)/);
+  assert.match(remote, /^      settings,$/m, 'the snapshot exposes the effective settings');
+  assert.match(remote, /validateSettings\(settings\)/);
 
-  const settings = read('src/settings.js');
-  assert.match(settings, /SETTING_KEYS/);
-  assert.match(settings, /extraTargets/);
+  const config = read('src/config.js');
+  assert.match(config, /extraTargets/);
 
   const client = read('client.js');
   assert.match(client, /roomOverview/);

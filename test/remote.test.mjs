@@ -1,221 +1,265 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
-import { RemoteAccess } from '../src/remote.js';
-
-/**
- * Builds just enough of a RemoteAccess instance to exercise the map plumbing
- * without a Host, a door, or a tailcat process. The methods under test read
- * `preferences`, `config`, and `tailcat`, so those are the only collaborators
- * the fake owns.
- * @param {{ configUrl?: string, preference?: string, running?: boolean, online?: boolean[] }} [options] - starting facts.
- */
-function fakeRemote({ configUrl = '', preference = '', running = true, online = [] } = {}) {
-  const calls = { restarts: 0, waits: [], warnings: [] };
-  const answers = [...online];
-  const remote = Object.assign(Object.create(RemoteAccess.prototype), {
-    config: { derpMapUrl: configUrl },
-    preferences: {
-      snapshot: () => ({ derpMapUrl: preference }),
-      setDerpMapUrl: (next) => {
-        preference = next;
-      },
-    },
-    logger: { warn: (line) => calls.warnings.push(line) },
-    tailcat: {
-      get desired() {
-        return running;
-      },
-      get handle() {
-        return null;
-      },
-      restart: async () => {
-        calls.restarts += 1;
-      },
-      waitForOnline: async (timeout) => {
-        calls.waits.push(timeout);
-        return answers.length > 0 ? answers.shift() : true;
-      },
-    },
-    installer: { detectSystem: async () => {} },
-    ensureDoor: async () => {},
-    disposed: false,
-    enqueue: (operation) => operation(),
-    snapshot: () => ({ ok: true }),
-  });
-  return { remote, calls, getPreference: () => preference };
-}
-
-test('the effective map prefers the panel override and falls back to the config', () => {
-  const { remote } = fakeRemote({ configUrl: 'https://config.example/derpmap.json' });
-  assert.equal(remote.effectiveDerpMapUrl(), 'https://config.example/derpmap.json');
-  assert.equal(remote.relaySnapshot().source, 'config');
-
-  remote.preferences.setDerpMapUrl('https://panel.example/derpmap.json');
-  assert.equal(remote.effectiveDerpMapUrl(), 'https://panel.example/derpmap.json');
-  assert.equal(remote.relaySnapshot().source, 'panel');
-});
-
-test('saving a map while the tunnel is stopped persists it without a restart', async () => {
-  const { remote, calls, getPreference } = fakeRemote({ running: false });
-
-  await remote.saveDerpMapUrl('https://panel.example/derpmap.json');
-
-  assert.equal(getPreference(), 'https://panel.example/derpmap.json');
-  assert.equal(calls.restarts, 0, 'a stopped tunnel reads the new map on its next start');
-});
-
-test('saving a map on a running tunnel restarts and waits for the same short address', async () => {
-  const { remote, calls, getPreference } = fakeRemote({ running: true });
-
-  await remote.saveDerpMapUrl('https://panel.example/derpmap.json');
-
-  assert.equal(getPreference(), 'https://panel.example/derpmap.json');
-  assert.equal(calls.restarts, 1);
-  assert.deepEqual(calls.waits, [30_000]);
-});
-
-test('a map that never comes online is rolled back and the old map restarts', async () => {
-  const { remote, calls, getPreference } = fakeRemote({
-    preference: 'https://old.example/derpmap.json',
-    running: true,
-    online: [false, true],
-  });
-
-  await assert.rejects(remote.saveDerpMapUrl('https://new.example/derpmap.json'), (error) => {
-    assert.equal(error.code, 'derp-map-start-failed');
-    assert.equal(error.status, 502);
-    return true;
-  });
-
-  assert.equal(getPreference(), 'https://old.example/derpmap.json', 'the preference rolls back');
-  assert.equal(calls.restarts, 2, 'the old map is restarted');
-  assert.deepEqual(calls.waits, [30_000, 15_000]);
-  assert.equal(calls.warnings.length, 1);
-});
-
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { createPreferenceStore } from '../src/preferences.js';
+import test from 'node:test';
+import { RemoteAccess } from '../src/remote.js';
 import { resolveConfig } from '../src/config.js';
 
+const previousHome = process.env.DSH_HOME;
+
 /**
- * A RemoteAccess-shaped object with real settings/preference merging and a
- * fake supervisor. The snapshot is stubbed because these tests only assert how
- * a save is applied, not the display model.
- * @param {{ running?: boolean, online?: boolean[] }} [options] - fake facts.
+ * Run a test with an isolated DSH_HOME so the sidebar file and any manager
+ * state never touch the real home directory.
+ * @param {(dir: string) => Promise<void>} run - body.
+ * @returns {Promise<void>} resolved after cleanup.
  */
-function settingsRemote({ running = true, online = [] } = {}) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tcr-remote-'));
-  const preferences = createPreferenceStore({ dir });
-  const calls = { restarts: 0, waits: [], warnings: [] };
-  const answers = [...online];
-  const remote = Object.assign(Object.create(RemoteAccess.prototype), {
-    ctx: { webServer: { port: 3080 } },
-    config: resolveConfig({}),
-    preferences,
-    logger: { warn: (line) => calls.warnings.push(line) },
-    tailcat: {
-      get desired() {
-        return running;
-      },
-      get handle() {
-        return null;
-      },
-      restart: async () => {
-        calls.restarts += 1;
-      },
-      waitForOnline: async (timeout) => {
-        calls.waits.push(timeout);
-        return answers.length > 0 ? answers.shift() : true;
-      },
-    },
-    installer: { detectSystem: async () => {} },
-    ensureDoor: async () => {},
-    disposed: false,
-    enqueue: (operation) => operation(),
-    snapshot: () => ({ ok: true }),
-  });
-  return { remote, calls, dir, preferences };
+async function withTempHome(run) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tailcat-remote-test-'));
+  process.env.DSH_HOME = dir;
+  try {
+    await run(dir);
+  } finally {
+    if (previousHome === undefined) delete process.env.DSH_HOME;
+    else process.env.DSH_HOME = previousHome;
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 }
 
-test('saving settings while stopped persists them without a restart', async () => {
-  const { remote, calls, dir, preferences } = settingsRemote({ running: false });
-  try {
-    await remote.saveSettings({ fullAddress: true, addressMode: 'ephemeral' });
-    assert.equal(remote.effectiveSettings().fullAddress, true);
-    assert.equal(remote.effectiveSettings().addressMode, 'ephemeral');
-    assert.equal(preferences.snapshot().settings.fullAddress, true);
-    assert.equal(calls.restarts, 0);
-    assert.deepEqual(calls.waits, []);
-  } finally {
-    fs.rmSync(dir, { recursive: true, force: true });
-  }
-});
+/**
+ * @param {object} [overrides] - snapshot fields to override.
+ * @returns {object} a manager read model shaped like the shared core's.
+ */
+function managerSnapshot(overrides = {}) {
+  return {
+    now: '2026-12-05T00:00:00.000Z',
+    config: { binaryPath: 'tailcat', keyName: 'dsh-tailcat', addressMode: 'stable', autoStart: true, logAccess: true, restartEnabled: true, customDerpMap: false },
+    settings: { extraTargets: ['8080:localhost:8080'], addressMode: 'stable', sources: {} },
+    relay: { mapUrl: '', source: 'default' },
+    tailcat: { phase: 'online', address: 'tcExample', region: { id: 1, name: 'Test' } },
+    installer: { installed: false, system: { status: 'found', path: '/usr/bin/tailcat' } },
+    devices: { allow: [], count: 0, enforced: false, warnings: [] },
+    preferences: { derpMapUrl: '', settings: {}, file: '/tmp/preferences.json', warnings: [] },
+    pairing: { address: 'tcExample', port: 13080, localPort: 18080, command: 'tailcat forward tcExample 18080:13080', qr: { size: 1, rows: ['1'] }, targets: [] },
+    warnings: [],
+    ...overrides,
+  };
+}
 
-test('saving a restart-only setting on a running tunnel restarts and waits', async () => {
-  const { remote, calls, dir } = settingsRemote({ running: true, online: [true] });
-  try {
-    await remote.saveSettings({ verbose: true });
-    assert.equal(calls.restarts, 1);
-    assert.deepEqual(calls.waits, [30_000]);
-  } finally {
-    fs.rmSync(dir, { recursive: true, force: true });
-  }
-});
+/**
+ * @param {{ snapshot?: object, gate?: Promise<void> }} [options] - fake behavior.
+ * @returns {object} fake manager.
+ */
+function fakeManager(options = {}) {
+  const calls = { activate: 0, start: 0, stop: 0, restart: 0, rotate: [], settings: [], devices: [], derpMap: [], install: [], disposed: 0 };
+  const state = options.snapshot ?? managerSnapshot();
+  return {
+    calls,
+    effectiveSettings: () => state.settings,
+    activate: async () => {
+      calls.activate += 1;
+      if (options.gate) await options.gate;
+      return state;
+    },
+    startTunnel: async () => {
+      calls.start += 1;
+      return state;
+    },
+    stopTunnel: async () => {
+      calls.stop += 1;
+      return state;
+    },
+    restartTunnel: async () => {
+      calls.restart += 1;
+      return state;
+    },
+    rotateAddress: async (region) => {
+      calls.rotate.push(region);
+      return state;
+    },
+    saveSettings: async (patch) => {
+      calls.settings.push(patch);
+      return state;
+    },
+    saveDevices: async (allow) => {
+      calls.devices.push(allow);
+      return state;
+    },
+    saveDerpMapUrl: async (url) => {
+      calls.derpMap.push(url);
+      return state;
+    },
+    installTailcat: async (installOptions) => {
+      calls.install.push(installOptions);
+      return state;
+    },
+    dispose: async () => {
+      calls.disposed += 1;
+    },
+    snapshot: () => state,
+  };
+}
 
-test('a setting that cannot come online is rolled back and restarted', async () => {
-  const { remote, calls, dir, preferences } = settingsRemote({ running: true, online: [false, true] });
-  try {
-    await assert.rejects(remote.saveSettings({ extraTargets: ['8080:localhost:8080'] }), (error) => {
-      assert.equal(error.code, 'settings-start-failed');
-      assert.equal(error.status, 502);
-      return true;
+/**
+ * @returns {object} fake door.
+ */
+function fakeDoor() {
+  const calls = { start: 0, stop: 0 };
+  return {
+    calls,
+    start: async () => {
+      calls.start += 1;
+    },
+    stop: async () => {
+      calls.stop += 1;
+    },
+    snapshot: () => ({ phase: 'stopped', listening: false, mode: 'socket', socketPath: '/tmp/door.sock', port: null, target: null, lastError: null }),
+  };
+}
+
+/**
+ * @param {object} [options] - test seams.
+ * @param {object} [options.manager] - fake manager.
+ * @param {object} [options.door] - fake door.
+ * @param {number} [options.webPort] - Host Web port.
+ * @param {object} [options.config] - raw config patch.
+ * @returns {RemoteAccess} runtime under test.
+ */
+function makeRemote(options = {}) {
+  const manager = options.manager ?? fakeManager();
+  const door = options.door ?? fakeDoor();
+  const ctx = {
+    logger: { info() {}, warn() {} },
+    webServer: { protocol: 'http:', port: options.webPort ?? 3080 },
+    subprocess: {
+      resolveExecutable: async (command) => `/resolved/${command}`,
+      spawn: () => ({ done: Promise.resolve({ exitCode: 0 }) }),
+    },
+  };
+  const config = resolveConfig({
+    ...options.config,
+    listen: 'socket',
+    socketPath: '/tmp/door.sock',
+  });
+  const remote = new RemoteAccess(ctx, config, {
+    createManager: () => manager,
+    createDoor: () => door,
+  });
+  return Object.assign(remote, { manager, door });
+}
+
+test('the snapshot keeps the panel contract while the core owns the data', () =>
+  withTempHome(async () => {
+    const remote = makeRemote({ webPort: 3080 });
+    const snapshot = remote.snapshot();
+    assert.equal(snapshot.plugin.name, '@ds-hu/dsh-tailcat-remote');
+    assert.match(snapshot.plugin.version, /^0\.5\.0$/);
+    assert.deepEqual(snapshot.web, { protocol: 'http:', port: 3080 });
+    assert.equal(snapshot.config.port, 13080);
+    assert.equal(snapshot.door.phase, 'stopped');
+    assert.equal(snapshot.tailcat.phase, 'online');
+    assert.equal(snapshot.tailcat.port, 13080);
+    assert.deepEqual(snapshot.tailcat.endpoint, { mode: 'socket', socketPath: '/tmp/door.sock' });
+    assert.equal(snapshot.settings.extraTargets[0], '8080:localhost:8080');
+    assert.equal(snapshot.preferences.sidebarEntry, true, 'the Host-only preference is merged into the shared preferences view');
+    assert.deepEqual(snapshot.safety, { allowListEnforced: false, rotateRevokesBrowserSessions: false });
+    assert.equal(snapshot.pairing.command, 'tailcat forward tcExample 18080:13080');
+  }));
+
+test('the manager options wire the door into the shared core', () =>
+  withTempHome(async () => {
+    const remote = makeRemote();
+    const options = remote.managerOptions();
+    assert.equal(options.stateDir, path.join(process.env.DSH_HOME, 'tailcat-remote'));
+    assert.equal(options.serve.label, 'door');
+    assert.deepEqual(options.serve.reservedPorts(), [13080]);
+    assert.deepEqual(options.serve.targets(), ['13080:/tmp/door.sock', '8080:localhost:8080']);
+    assert.deepEqual(options.pairing.virtualPort(), 13080);
+    assert.equal(options.pairing.localPort, 18080);
+    assert.equal(options.installer.releaseTag, 'v0.5.0');
+    await options.serve.ready();
+    assert.equal(remote.door.calls.start, 1);
+  }));
+
+test('a runtime adapter forwards resolution and spawn to the Host subprocess service', () =>
+  withTempHome(async () => {
+    const remote = makeRemote();
+    const runtime = remote.managerOptions().runtime;
+    assert.equal(await runtime.resolveExecutable('tailcat'), '/resolved/tailcat');
+    const handle = runtime.spawn({ argv: ['tailcat', 'version'] });
+    assert.equal(await handle.done.then((outcome) => outcome.exitCode), 0);
+  }));
+
+test('actions wait for activation, so a click cannot race the auto-start pass', () =>
+  withTempHome(async () => {
+    let release;
+    const gate = new Promise((resolve) => {
+      release = resolve;
     });
-    assert.equal('extraTargets' in preferences.snapshot().settings, false, 'the override rolls back');
-    assert.equal(calls.restarts, 2);
-    assert.deepEqual(calls.waits, [30_000, 15_000]);
-    assert.equal(calls.warnings.length, 1);
-  } finally {
-    fs.rmSync(dir, { recursive: true, force: true });
-  }
-});
+    const manager = fakeManager({ gate });
+    const remote = makeRemote({ manager });
+    const started = remote.start();
+    const startTunnel = remote.startTunnel();
+    assert.equal(manager.calls.start, 0, 'the tunnel is not started before activation finishes');
+    release();
+    await started;
+    await startTunnel;
+    assert.equal(manager.calls.activate, 1);
+    assert.equal(manager.calls.start, 1);
+  }));
 
-test('a region-only change is saved without restarting', async () => {
-  const { remote, calls, dir } = settingsRemote({ running: true });
-  try {
-    await remote.saveSettings({ regionMode: 'explicit', regionValue: '304' });
-    assert.equal(calls.restarts, 0);
-    assert.equal(remote.effectiveSettings().regionMode, 'explicit');
-  } finally {
-    fs.rmSync(dir, { recursive: true, force: true });
-  }
-});
+test('the sidebar preference is Host state in its own file', () =>
+  withTempHome(async (dir) => {
+    const remote = makeRemote();
+    assert.equal(remote.snapshot().preferences.sidebarEntry, true);
+    const after = await remote.saveSidebarEntry(false);
+    assert.equal(after.preferences.sidebarEntry, false);
+    const file = path.join(dir, 'tailcat-remote', 'sidebar.json');
+    const document = JSON.parse(fs.readFileSync(file, 'utf8'));
+    assert.deepEqual(document, { sidebarEntry: false });
+    await assert.rejects(
+      () => remote.saveSidebarEntry('yes'),
+      (error) => error.code === 'invalid-preference' && error.status === 400,
+    );
+  }));
 
-test('an extra mapping cannot bypass the DSH door', async () => {
-  const { remote, calls, dir } = settingsRemote({ running: false });
-  try {
-    await assert.rejects(remote.saveSettings({ extraTargets: ['8080:127.0.0.1:3080'] }), (error) => {
-      assert.equal(error.code, 'invalid-settings');
-      assert.equal(error.status, 400);
-      return true;
-    });
-    assert.equal(calls.restarts, 0);
-  } finally {
-    fs.rmSync(dir, { recursive: true, force: true });
-  }
-});
+test('an extra mapping may not point at the Host Web listener', () =>
+  withTempHome(async () => {
+    const remote = makeRemote({ webPort: 3080 });
+    const validate = remote.managerOptions().serve.validate;
+    validate({ extraTargets: ['8080:localhost:8080'] });
+    for (const mapping of ['9:127.0.0.1:3080', '9:localhost:3080', '9:[::1]:3080']) {
+      assert.throws(
+        () => validate({ extraTargets: [mapping] }),
+        (error) => error.code === 'invalid-settings' && error.status === 400,
+        `${mapping} must be rejected`,
+      );
+    }
+    validate({ extraTargets: ['9:localhost:8081', '10:unix:/tmp/app.sock'] });
+  }));
 
-test('an ephemeral key cannot be pinned to a region', async () => {
-  const { remote, dir } = settingsRemote({ running: false });
-  try {
-    await remote.saveSettings({ addressMode: 'ephemeral' });
-    await assert.rejects(remote.rotateAddress({ regionMode: 'explicit', regionValue: '304' }), (error) => {
-      assert.equal(error.code, 'invalid-settings');
-      assert.equal(error.status, 400);
-      return true;
-    });
-  } finally {
-    fs.rmSync(dir, { recursive: true, force: true });
-  }
-});
+test('the Host-only actions delegate to the shared manager and return the full snapshot', () =>
+  withTempHome(async () => {
+    const remote = makeRemote();
+    await remote.start();
+    const result = await remote.saveSettings({ hybrid: true });
+    assert.equal(result.plugin.name, '@ds-hu/dsh-tailcat-remote');
+    assert.deepEqual(remote.manager.calls.settings, [{ hybrid: true }]);
+    await remote.saveDevices([]);
+    await remote.saveDerpMapUrl('');
+    await remote.installTailcat({ force: true });
+    assert.deepEqual(remote.manager.calls.devices, [[]]);
+    assert.deepEqual(remote.manager.calls.derpMap, ['']);
+    assert.deepEqual(remote.manager.calls.install, [{ force: true }]);
+    await remote.rotateAddress({ regionMode: 'auto' });
+    assert.deepEqual(remote.manager.calls.rotate, [{ regionMode: 'auto' }]);
+  }));
+
+test('dispose releases the manager before the door and is idempotent', () =>
+  withTempHome(async () => {
+    const remote = makeRemote();
+    await remote.dispose();
+    await remote.dispose();
+    assert.equal(remote.manager.calls.disposed, 1);
+    assert.equal(remote.door.calls.stop, 1);
+  }));

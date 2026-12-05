@@ -12,20 +12,23 @@
 
 插件只做服务端：一个 Host 插件、一个设置页、一个配对页。客户端仍然使用 tailcat 自己的 `forward` 命令，本插件不包含客户端程序。
 
-## 为什么是这三个部件
+## 为什么是这两层
 
 ```
-Host 插件
-├── Door               Unix socket 上的本地 HTTP 门卫
-├── TailcatSupervisor  tailcat serve 进程的生命周期
-├── TailcatInstaller   检测系统 tailcat，按需安装受管版本
-└── RemoteAccess       把三者与设备列表、配置、状态组合起来
+@ds-hu/dsh-tailcat-remote（本包，DSH 专属）
+├── Door                Unix socket 上的本地 HTTP 门卫
+├── RemoteAccess        把核心接到 DSH 的 door、运行环境与侧栏偏好上
+└── sidebar.json        唯一一个 DSH 专属的 UI 偏好
+tailcat-webui（npm 依赖，与 DSH 无关）
+├── TailcatSupervisor   tailcat serve 进程的生命周期
+├── TailcatInstaller    检测系统 tailcat，按需安装受管版本
+├── 设备白名单 / 面板设置 / 配对命令 / QR 矩阵
+└── 状态快照            两份界面共用的读模型
 ```
 
-- **Door** 是唯一能被 tailcat 访问的本地端点。默认是 `$DSH_HOME/tailcat-remote.sock`，权限 0600；`tailcat serve` 把虚拟端口 13080 映射到它。它不做自己的鉴权，而是把请求交给 DSH 的 `connection` 服务判断。这样远程访问与本地访问共用同一套 cookie、Host/Origin 校验和 owner 语义。
-- **TailcatSupervisor** 只负责一个子进程：确保可执行文件与保存密钥存在，拼出 argv，解析 stdout 地址与 stderr 访问日志，做崩溃重启和地址轮换。
-- **TailcatInstaller** 负责“用户到底装没装 tailcat”。它只做检测和显式安装：检测不会写文件；安装只在面板点击后发生。Linux/Windows 下载官方 release 资产并校验 SHA-256；macOS 先更新 Homebrew 再安装/升级 formula；系统里已有的 tailcat 永远优先被识别，不会被下载覆盖。Unix-socket door 和 `--log` 依赖 tailcat 0.8.0，因此低于该版本会被标为不兼容并提示升级。
-- **RemoteAccess** 是门面。它串行化所有变更操作，向面板提供一份快照，避免“页面连续点两次启动”这类竞态。
+- **Door 是本包自己的**。它是唯一能被 tailcat 访问的本地端点，默认是 `$DSH_HOME/tailcat-remote.sock`，权限 0600；`tailcat serve` 把虚拟端口 13080 映射到它。它不做自己的鉴权，而是把请求交给 DSH 的 `connection` 服务判断。这样远程访问与本地访问共用同一套 cookie、Host/Origin 校验和 owner 语义。把 door 留在插件里，是因为它依赖 DSH 的 `webServer`、`connection` 和 Host token；独立包不认识这些概念。
+- **tailcat 本身归 `tailcat-webui` 核心**。supervisor、安装器、白名单、设置、配对命令、QR 矩阵、状态快照都在这个 npm 依赖里，和独立命令行界面用的是同一份代码。本包不再保存一份私有实现，避免两份“看起来一样”的 tailcat 逻辑各自漂移。
+- **RemoteAccess 是接线层**。它把 door 的目标、`door.start` 的 ready 钩子、DSH Web 端口防绕过校验、运行环境（`surface`）和侧栏偏好交给核心，再把核心快照包成面板一直使用的契约。串行化队列也在核心里，页面连续点击不会产生两个 tailcat 进程。
 
 Linux/macOS 默认不把 13080 开在 TCP 上。TCP `127.0.0.1` 仍对同机所有进程可见，Unix socket 的 0600 权限更小；tailcat 能在同机直接连 socket，不需要 TCP。Windows 上 tailcat 没有 Unix-socket 目标支持，因此默认改用回环 TCP；两端都只绑定 `127.0.0.1`。
 
@@ -85,7 +88,7 @@ sequenceDiagram
 
 ## 生命周期
 
-1. Host 插件激活，`RemoteAccess.start()` 先启动 door，再按 `autoStart` 启动 tailcat。
+1. Host 插件激活，`RemoteAccess.start()` 调用核心的 `activate()`；`autoStart` 打开时，核心在启动 tailcat 前先调用 door 的 ready 钩子，把 door 拉起来。
 2. Door 在 Linux/macOS 监听 Unix socket，在 Windows 监听 `127.0.0.1:<port>`。Unix socket 路径已存在且可连接时，说明另一个实例还在用，door 报错；若是上次崩溃留下的死文件，door 在确认不可连接后删除并重建。
 3. 可执行文件解析：显式 `binaryPath` 优先；默认值时先看受管目录 `$DSH_HOME/tailcat-remote/bin/tailcat`，再看 `subprocess.resolveExecutable` 解析的 PATH 和常见包管理器位置。失败会进入 `error` 状态，并在面板显示安装提示。
 4. 保存密钥：`stable` 模式检查 `<user config>/tailcat/keys/<keyName>.private.json`，不存在就运行一次 `tailcat genkey`。`regionMode: auto` 传 `--fixed-region`（把当时最近的 region 写进密钥），`explicit` 传 `--region=<ID/code/name>`，`hosts` 传 `--region=<host1,host2>`；`psk: false` 额外传 `--psk=false`。`ephemeral` 模式传 `--key=new`，每次启动换地址。
@@ -111,7 +114,8 @@ sequenceDiagram
 | --- | --- | --- |
 | `$DSH_HOME/tailcat-remote.sock` | door 的 Unix socket，模式 0600（Windows 使用回环 TCP） | Door |
 | `$DSH_HOME/tailcat-remote/devices.json` | 设备公钥白名单，模式 0600，原子替换 | RemoteAccess |
-| `$DSH_HOME/tailcat-remote/preferences.json` | 面板偏好（`sidebarEntry`、`derpMapUrl`、面板显式改过的 tailcat `settings`），模式 0600，原子替换；缺失/损坏按默认值 | RemoteAccess |
+| `$DSH_HOME/tailcat-remote/preferences.json` | 面板偏好（`derpMapUrl`、面板显式改过的 tailcat `settings`），模式 0600，原子替换；缺失/损坏按默认值 | tailcat-webui 核心 |
+| `$DSH_HOME/tailcat-remote/sidebar.json` | 仅 DSH 使用的侧栏入口开关，模式 0600，原子替换；缺失/损坏按“显示”处理 | RemoteAccess |
 | `$DSH_HOME/tailcat-remote/bin/tailcat[.exe]` | 受管可执行文件，模式 0755，原子替换 | TailcatInstaller |
 | `$DSH_HOME/tailcat-remote/bin/tailcat.json` | 受管版本、来源、校验值、安装时间，模式 0600 | TailcatInstaller |
 | `<user config>/tailcat/keys/<keyName>.private.json` | tailcat 保存的服务器密钥；路径按 Go `os.UserConfigDir`：Linux XDG/.config、macOS `Application Support`、Windows `%AppData%` | tailcat 自己 |
@@ -160,7 +164,7 @@ sequenceDiagram
 
 页面本体是 `settings.section` 里的一个 section：id `tailcat-remote`，`order: 30`（排在 Agent 预设之后），`locale: 'tailcat-remote'` 拿到注入的 `t`；导航图标是同 id 的 `settings.section.icon`。这一份注册是无条件的——设置里永远能进。
 
-侧边栏的面板列表另有一行快捷入口，是 **面板偏好** 而不是部署配置：`preferences.json` 的 `sidebarEntry`，默认开，页面里“自动化”页的开关直接改它。开时客户端额外注册 `sidebar.panellist` 的一行（同 id、同图标、`order: 30`）；`main` 页面（`key: 'tailcat-remote'`，`locale: tailcat-remote`）无条件注册，所以关掉入口、或旧布局还记着这个面板时，页面仍然可被选中，不会留下空白画布。两处是同一个 `RemoteSection`；`main` 的那一份套在 `.tcr-page` 里，由它负责整页高度和滚动，而设置里的那一份什么都不接管。
+侧边栏的面板列表另有一行快捷入口，是 **Host 面板偏好** 而不是部署配置：`sidebar.json` 的 `sidebarEntry`，默认开，页面里“自动化”页的开关直接改它。它单独成文件，因为 `preferences.json` 由共享核心持有；把 DSH 专属字段混进去会让独立包读写一份它不认识的状态。开时客户端额外注册 `sidebar.panellist` 的一行（同 id、同图标、`order: 30`）；`main` 页面（`key: 'tailcat-remote'`，`locale: tailcat-remote`）无条件注册，所以关掉入口、或旧布局还记着这个面板时，页面仍然可被选中，不会留下空白画布。两处是同一个 `RemoteSection`；`main` 的那一份套在 `.tcr-page` 里，由它负责整页高度和滚动，而设置里的那一份什么都不接管。
 
 页面是“信号台”而不是卡片墙：非概览页顶部一条实时状态带（相位、区域、启停/刷新），概览页把状态直接放进隧道线；下面一条通道栏把设置分成六页。设置页每页只有一张带分隔线的 sheet，概览页则是“隧道线 + 配对卡片”：
 
@@ -215,9 +219,9 @@ DSH 的 Web 客户端按现代 JS 引擎构建，直接调用 `AbortSignal.any`�
 
 ## 测试
 
-`node --test` 覆盖纯逻辑：地址/日志解析、argv 构造、QR 矩阵、白名单持久化、配置默认值与 manifest，以及安装器的平台矩阵、校验清单解析、系统 tailcat 检测和版本下限。客户端 bundle 也在删掉原生 API 的上下文里加载过一遍：断言补丁先于工厂注册就位、已有实现不被覆盖，并覆盖 `AbortSignal.any` 的语义。
+本包的 `node --test` 只覆盖 Host 侧：door 的 HTTP 解析与 cookie 铸造、控制路由、快照映射、路径放置、配置默认值与 manifest，以及客户端 bundle 在删掉原生 API 的上下文里的加载。tailcat 地址/日志解析、argv 构造、QR 矩阵、白名单持久化、安装器的平台矩阵与校验清单，连同它们的单测，都在 `tailcat-webui` 里；两边跑的是同一份实现。
 
-网络行为（真实下载、解压、运行 tailcat、serve 目标）由 `.github/workflows/installer-smoke.yml` 在 Linux、Windows、macOS runner 上执行；它使用真实 GitHub release，并在测试后清理临时目录。普通 CI 在三种 OS 上做 `npm ci`、语法检查、单元测试和 `npm pack --dry-run`，避免每次提交都依赖外部网络；cookie 认领、WebSocket 等完整浏览器路径不在 CI 的 smoke 范围内。
+真实下载、解压、运行 tailcat、serve 目标继续由 `tailcat-webui` 仓库的 `.github/workflows/installer-smoke.yml` 在 Linux、Windows、macOS runner 上执行，使用真实 GitHub release 并在测试后清理临时目录。本包 CI 在三种 OS 上只做 `npm ci`、语法检查、单元测试和 `npm pack --dry-run`，不再重复占用外部网络。
 
 桌面版由 `.github/workflows/desktop-profile.yml` 覆盖。公开 CLI 拒绝 `--profile desktop`，runner 上也没有 Electron，所以工作流直接调用桌面宿主使用的公开入口 `@deepseek-ai/dsh/profile-boot` 的 `runProfile`，参数与 Electron 完全一致（回环地址、`--port 0`、`--no-open`）。profile 用公开命令准备：先用 `--from-default-profile web` 写出与桌面应用相同的两个 bundle，再用 `dsh plugin add` 安装本包，最后把目录改名成 `desktop`。断言全部走网络侧：面板 API 报出 `surface.profile === "desktop"`、`web.port` 等于实际监听端口、`door.target` 指向该端口；door 对 `Host: 127.0.0.1:18080` 铸造 cookie、对陌生 Host 拒绝且不发 cookie；带 cookie 取回的 index 里 `__DSH_BOOT__` 含有本插件条目，该条目的客户端 bundle 可以经 door 取到。Windows 与 macOS 跑关闭隧道的确定性路径，ubuntu 额外挂上 CI 的 tailcat stub、强制 `listen: tcp` 并用 Chromium 从 door（而不是 token URL）打开面板，断言桌面版徽标、托盘说明、遮罩地址与二维码按钮，并产出 `docs/screenshots/15-desktop-remote.png`。
 
