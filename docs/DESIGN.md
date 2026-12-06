@@ -22,8 +22,10 @@ tailcat 远程访问的界面设计规范。DSH 插件与独立 `tailcat-webui` 
    线的状态就是隧道的状态：实线=在线，虚线=停止，流动虚线=启动中，断线=异常。
 2. **票根（Ticket）**——配对地址不是输入框，而是一张深墨色的车票：票面是地址与复制/显示，
    票根（右侧存根）盖着猫印章，主票面上先用一行高亮的入口展开二维码。地址是一份凭据，所以它配得上一张实体票。
-3. **猫印章（CatSeal）**——圆形印章里的猫脸，轻微旋转 -6°。只出现在票根与空状态，
-   用来给"这趟线是你的"这件事盖章确认。
+3. **猫印章（CatSeal）**——圆形印章里的形象图头像，角上别一枚玫瑰蝴蝶结，轻微旋转 -6°。
+   只出现在票根存根，用来给"这趟线是你的"这件事盖章确认。
+4. **看家卡（Keeper）**——页脚一张安静的纸卡：圆头像、蝴蝶结、像素猫，向第一次打开的人
+   说明"猫在替你看家"，并标注形象来源。它不是操作区，永远不挡主任务。
 
 三个母题之外的一切都保持安静：中性表面、细线、克制的字重。**大胆只花在票根上。**
 
@@ -54,6 +56,9 @@ tailcat 远程访问的界面设计规范。DSH 插件与独立 `tailcat-webui` 
 | `--tcr-accent` | `#A9641A` | `#F0B45C` | 琥珀文字/图标（对比度安全） |
 | `--tcr-accent-fill` | `#E8A23D` | `#F2B45C` | 琥珀填充（印章、点、进度） |
 | `--tcr-accent-wash` | `color-mix(in srgb, #E8A23D 12%, transparent)` | `color-mix(in srgb, #F2B45C 16%, transparent)` | 琥珀淡底 |
+| `--tcr-ribbon` | `#C9788F` | `#E3A5B4` | 蝴蝶结/像素猫耳鼻（装饰） |
+| `--tcr-ribbon-deep` | `#8D4256` | `#B76F82` | 蝴蝶结描边 |
+| `--tcr-ribbon-soft` | `#E7B2C0` | `#F2C7D1` | 蝴蝶结中心 |
 | `--tcr-pq` | `#5B3FA8` | `#B7A0FF` | 后量子文字/图标 |
 | `--tcr-pq-wash` | `color-mix(in srgb, #6A4BC4 10%, transparent)` | `color-mix(in srgb, #B7A0FF 14%, transparent)` | 后量子淡底 |
 | `--tcr-ok` | `var(--dsw-alias-state-success-primary)` | 同左 | 在线 |
@@ -260,15 +265,15 @@ tailcat 远程访问的界面设计规范。DSH 插件与独立 `tailcat-webui` 
 所有交互控件：`cursor: pointer`，键盘可达，`:focus-visible` 用 2px 琥珀 outline、offset 2；
 hover 只改变底色/描边；禁用 opacity .45 且不可点。触控目标：桌面 32px 高，窄屏 40px。
 
-### 7.1 CatMark（品牌标记）
-- 28px（页面标题旁）/ 20px（DSH 侧栏与设置节 icon，单色）。
-- 彩色版：深墨圆角方块（48 网格，圆角 12）+ 暖琥珀猫脸（来自 Twemoji 1f431 的改色重绘）
-  + 一条极细的下巴阴影。没有文字。
-- 单色版：同样的猫头几何用 `currentColor`，眼睛挖空；20px 下必须仍能读出"猫"。
+### 7.1 BrandMark（品牌标记）
+- 38px 圆形/圆角徽章：2px 内边距 + `--tcr-accent-wash` 底 + 1px 描边，内部是 `icon.png`
+  （256×256，原生圆角）的 34px 显示；没有文字。
+- 20px 单色猫头继续用于 DSH 侧栏与设置节 icon（`currentColor`，眼睛挖空）；20px 可辨。
 
 ### 7.2 CatSeal（印章）
-- 52–64px 圆形，1.5px 琥珀描边，内部单色猫脸，整组 `rotate(-6deg)`，颜色 `--tcr-accent`。
-- 只出现在票根存根与空状态；不用于按钮或列表。
+- 56px 圆形，1.5px 琥珀描边，内部是 `portrait.jpg` 的 34px 圆头像；右上角别 20px 玫瑰蝴蝶结；
+  整组 `rotate(-6deg)`。
+- 只出现在票根存根；不用于按钮或列表。
 
 ### 7.3 TunnelLine（尾巴线）
 - `<svg viewBox="0 0 720 64" preserveAspectRatio="none">`，桌面高 64，窄屏 44。
@@ -309,7 +314,7 @@ hover 只改变底色/描边；禁用 opacity .45 且不可点。触控目标：
   - 再一条虚线：`本机地址` + `http://127.0.0.1:18080/` + 复制 + `打开`。
   - 底部 11.5px 说明："手动连接：在客户端运行 tailcat forward，再用浏览器打开本机地址。"
 - 存根（窄屏变成主票面下方的横向条）：
-  - 猫印章 56px + `TAILCAT` 字标（展示字 11px，字距 .18em，暖白 45%）。
+  - 猫印章 56px（形象图头像 + 蝴蝶结）+ `TAILCAT` 字标（展示字 11px，字距 .18em，暖白 45%）。
   - 端口 `#13080`（等宽 11px，暖白 45%）。
   - 存根底部一条 96×30 的暖白条码装饰（`repeating-linear-gradient`，透明度 .55，`aria-hidden`）；
     窄屏缩到 64×20 并靠右，避免存根留出一大片空墨。
@@ -342,7 +347,16 @@ hover 只改变底色/描边；禁用 opacity .45 且不可点。触控目标：
 - 手动 `tailcat forward` 路径仍保留在票根里，不占步骤的位置。
 - 步骤之间不加"→"或竖线装饰；编号已表达顺序。
 
-### 7.8 Drawer（设置抽屉）
+### 7.8 Keeper（看家卡）
+- 位置：总览 steps 之后、页面最末；宽屏横向 flex，`@container (max-width:620px)` 换成两行并隐藏右侧像素猫。
+- 结构：88px 圆头像（`portrait.jpg`，`object-position:50% 25%`，2px 卡片色描边 + 1px 发丝环）
+  + 右上角 30px 玫瑰蝴蝶结；标题（展示字 19px，前接 18px 像素猫贴纸）+ 12.5px 说明 + 10.5px 来源行。
+- 卡底：左上的 `--tcr-accent-wash` 径向光晕 + `--tcr-card`；1px line，`--tcr-r` 圆角。
+- 像素猫：16×16 网格，`shape-rendering: crispEdges`；头用 `currentColor`，耳/鼻/蝴蝶结用 `--tcr-ribbon`，
+  眼睛与白肚用 `--tcr-paper`，深浅色都成立；`aria-hidden`。
+- 卡内没有按钮、链接或状态；它只是品牌与来源说明。
+
+### 7.9 Drawer（设置抽屉）
 - 标题行（button，整行可点）：`aria-expanded`、`aria-controls`。
   - 左：标题 14px 600 + 琥珀覆盖点（仅当该抽屉存在面板覆盖字段）。
   - 右：摘要 12px `--tcr-muted`（用当前值拼一句人话）+ 8px 发丝线 + chevron（1.5px，旋转 180°）。
@@ -356,7 +370,7 @@ hover 只改变底色/描边；禁用 opacity .45 且不可点。触控目标：
   - 自动化与界面："启动时自动开隧道，崩溃后重启"
 - 抽屉之间 12px 间距。
 
-### 7.9 Field（字段行）
+### 7.10 Field（字段行）
 - 宽屏：两栏 grid（标签列 min 160 / max 220，控件列 1fr），行间距 14。
 - 标签 13px 600；说明 12px `--tcr-muted`，跟在标签下方；控件右对齐/铺满。
 - 面板覆盖字段：标签前 6px 琥珀空心点，`title="由面板覆盖，其余字段跟随 profile 配置"`；
@@ -371,19 +385,19 @@ hover 只改变底色/描边；禁用 opacity .45 且不可点。触控目标：
 - 额外端口映射行：`[虚拟端口] : [目标] [删除]`，删除按钮是 32px 方形 ghost（垃圾桶图标，带 `aria-label`）；
   下方"添加一条"。目标输入 placeholder `localhost:8080` 或 `unix:/run/app.sock`。
 
-### 7.10 SaveBar
+### 7.11 SaveBar
 - 仅在抽屉展开后出现；左：23px 状态说明（`有未保存的修改` / `保存后会重启隧道` / `保存后会更换地址`，可叠加），
   右：`撤销`（ghost，仅 dirty 时）+ `保存`（primary，dirty 且不 busy 时可点）。
 - busy 时按钮文字变 `保存中…` 并禁用；保存成功后在抽屉顶部显示一条成功提示（不是全局 toast），
   失败显示错误提示（保留用户输入）。
 - 不做整页底部固定条（在 Settings 对话框里会打架）。
 
-### 7.11 Notice
+### 7.12 Notice
 - 页面级提示条：紧跟房间线下方，宽 100%；成功/错误/信息三种；
   左侧 3px 色条 + 图标 + 文案 + 关闭按钮；`role="status"`/`aria-live="polite"`，5s 自动消失；
   抽屉内的保存反馈不用全局 Notice。
 
-### 7.12 Facts / Connections / Log / Program
+### 7.13 Facts / Connections / Log / Program
 - Facts：两列定义网格（标签 12px muted，值 13px；值里有 key/地址时用 mono）。
   宽屏每行 2 组，窄屏 1 组；行间发丝线，不用表格边框。
 - Connections：宽屏 5 列（时间/对端/端口/路径/时长），窄屏每组变一张 2 行小卡；
@@ -394,7 +408,7 @@ hover 只改变底色/描边；禁用 opacity .45 且不可点。触控目标：
   手动安装链接。安装中禁用按钮并显示阶段文案（下载/校验/解压/安装）。
 - 所有路径用 mono 并允许断行；首页不显示长路径。
 
-### 7.13 EmptyState / Loading
+### 7.14 EmptyState / Loading
 - 空隧道：居中，CatMark 96px 灰阶（不旋转），标题"隧道还没开"17px 展示字，
   一句"启动后，票根和连接记录会出现在这里。"，主按钮"启动隧道"。
 - 加载中：3 条骨架（标题 40% / 正文 90% / 正文 70%），一次微光扫过；
@@ -468,14 +482,13 @@ hover 只改变底色/描边；禁用 opacity .45 且不可点。触控目标：
 
 ## 13. 图标与插画
 
-- **猫图标来源**：Twemoji `1f431`（cat face），CC-BY 4.0；本项目改色、简化、置于深墨圆角砖上，
-  NOTICE 中标注 "Cat icon adapted from Twemoji, © Twitter, Inc and other contributors, CC-BY 4.0"。
-- `icon.svg`（包图标/README）：48×48 深墨圆角砖 + 暖琥珀猫脸，透明外缘。
-- DSH 侧栏/设置节 icon：20px 单色猫头（`currentColor`），眼睛挖空，20px 可辨。
-- 独立包 favicon：复用 `icon.svg`。
-- 空状态插画：同一猫头的 96px 单色版（`--tcr-line` 填充），闭眼，尾巴卷成一个小圈；
-  不做彩色插画，避免抢票根。
-- **禁止**：第三方图库水印图、来路不明的网图、带文字的图标、渐变拟物图标。
+- **形象与图标**：用户提供、`gpt-image-2.6` 创作。`icon.png`（256×256，透明圆角）作为
+  DSH 插件图标；`docs/assets/character.jpg` 作为两份 README 的头图；`docs/assets/portrait.jpg`
+  内嵌进 client bundle，供印章与看家卡使用。NOTICE 标注 "created with gpt-image-2.6 for this project"。
+- **单色猫头**：DSH 侧栏/设置节 icon 仍用 20px 单色猫头（`currentColor`，眼睛挖空）。
+- 独立包（`tailcat-webui`）的 favicon 使用自己的 `web/icon.png`，与插件图标同一张源图。
+- **禁止**：第三方图库水印图、来路不明的网图、带文字的图标、渐变拟物图标；
+  形象只出现在图标、票根印章和看家卡三处，不要扩散到每个房间。
 
 ## 14. 反模式（看到就改）
 

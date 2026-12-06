@@ -78,6 +78,13 @@ try {
   // 01: the calm first screen in one frame.
   await shot('01-overview-light.png');
 
+  // 14: the keeper card, the one place the character appears in the console.
+  const keeper = surface.locator('[data-testid="keeper"]').first();
+  await keeper.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(300);
+  await keeper.screenshot({ path: path.join(outDir, '14-keeper.png') });
+  console.log('captured 14-keeper.png');
+
   // 02: the ticket alone, the one bold object in the room.
   const surface = await uiScope(page);
   const ticket = surface.locator('[data-testid="ticket"]').first();

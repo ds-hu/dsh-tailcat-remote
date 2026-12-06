@@ -162,7 +162,7 @@ test('the snapshot keeps the panel contract while the core owns the data', () =>
     const remote = makeRemote({ webPort: 3080 });
     const snapshot = remote.snapshot();
     assert.equal(snapshot.plugin.name, '@ds-hu/dsh-tailcat-remote');
-    assert.match(snapshot.plugin.version, /^0\.5\.1$/);
+    assert.match(snapshot.plugin.version, /^0\.6\.0$/);
     assert.deepEqual(snapshot.web, { protocol: 'http:', port: 3080 });
     assert.equal(snapshot.config.port, 13080);
     assert.equal(snapshot.door.phase, 'stopped');
@@ -185,7 +185,7 @@ test('the manager options wire the door into the shared core', () =>
     assert.deepEqual(options.serve.targets(), ['13080:/tmp/door.sock', '8080:localhost:8080']);
     assert.deepEqual(options.pairing.virtualPort(), 13080);
     assert.equal(options.pairing.localPort, 18080);
-    assert.equal(options.installer.releaseTag, 'v0.5.1');
+    assert.equal(options.installer.releaseTag, 'v0.6.0');
     await options.serve.ready();
     assert.equal(remote.door.calls.start, 1);
   }));
