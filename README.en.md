@@ -31,7 +31,7 @@ Remote Access folds that into one plugin. The Host supervises a `tailcat` proces
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/15-keeper.png" alt="The keeper card: a round portrait, a rose bow, the pixel cat and the "Cat on watch" note" width="720">
+  <img src="docs/screenshots/15-keeper.png" alt="The keeper card: a round portrait, a rose bow, the pixel cat and the 'Cat on watch' note" width="720">
 </p>
 
 ## What you get

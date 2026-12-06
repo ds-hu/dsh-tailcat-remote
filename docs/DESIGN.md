@@ -349,7 +349,7 @@ hover 只改变底色/描边；禁用 opacity .45 且不可点。触控目标：
 
 ### 7.8 Keeper（看家卡）
 - 位置：总览 steps 之后、页面最末；宽屏横向 flex，`@container (max-width:620px)` 换成两行并隐藏右侧像素猫。
-- 结构：88px 圆头像（`portrait.jpg`，`object-position:50% 25%`，2px 卡片色描边 + 1px 发丝环）
+- 结构：88px 圆头像（`portrait.jpg`，`object-position:50% 45%`，2px 卡片色描边 + 1px 发丝环）
   + 右上角 30px 玫瑰蝴蝶结；标题（展示字 19px，前接 18px 像素猫贴纸）+ 12.5px 说明 + 10.5px 来源行。
 - 卡底：左上的 `--tcr-accent-wash` 径向光晕 + `--tcr-card`；1px line，`--tcr-r` 圆角。
 - 像素猫：16×16 网格，`shape-rendering: crispEdges`；头用 `currentColor`，耳/鼻/蝴蝶结用 `--tcr-ribbon`，
