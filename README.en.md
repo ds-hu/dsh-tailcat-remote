@@ -1,6 +1,8 @@
 <p align="center">
-  <img src="icon.svg" width="88" alt="Remote Access: a cat-eared keyhole">
+  <img src="docs/assets/character.jpg" width="560" alt="A cat-eared girl holding a pixel-cat plush, with a screen reading tailscale up behind her">
 </p>
+
+<p align="center"><sub>Character and icon artwork created with gpt-image-2.6.</sub></p>
 
 <h1 align="center">Remote Access</h1>
 
@@ -26,6 +28,10 @@ Remote Access folds that into one plugin. The Host supervises a `tailcat` proces
 
 <p align="center">
   <img src="docs/screenshots/12-sidebar-page.png" alt="The three-room console opened from its sidebar row: Overview, Settings and Diagnostics, the tail line between this Harness and the client, the highlighted QR action and the masked pairing ticket" width="860">
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/15-keeper.png" alt="The keeper card: a round portrait, a rose bow, the pixel cat and the 'Cat on watch' note" width="720">
 </p>
 
 ## What you get

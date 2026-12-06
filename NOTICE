@@ -8,7 +8,7 @@ Shared tailcat runtime
   settings and QR encoding are not part of this package. They are provided by
   the `tailcat-webui` npm package (MIT), by the same authors, and installed as
   a regular runtime dependency. That package carries its own NOTICE for
-  qrcode-generator and the cat icon.
+  qrcode-generator and the artwork.
 
 Peer dependency
   The package declares a peer dependency on @deepseek-ai/schemastery, which the
@@ -17,14 +17,10 @@ Peer dependency
   connection/cookie checks, the subprocess provider, the logger — is reached
   through the Cordis context object.
 
-Cat icon
-  icon.svg is adapted from Twemoji (https://github.com/jdecked/twemoji),
-  U+1F431 "cat face". Twemoji graphics are licensed under the Creative Commons
-  Attribution 4.0 International license (CC-BY 4.0):
-  https://creativecommons.org/licenses/by/4.0/
-  Copyright 2020 Twitter, Inc and other contributors.
-  Changes: recolored to the project palette, simplified for a 48 px tile, and
-  placed on a dark rounded tile.
+Artwork
+  icon.png, docs/assets/character.jpg and docs/assets/portrait.jpg were
+  created with gpt-image-2.6 for this project. The plugin keeps those images
+  as local assets; it does not fetch artwork at runtime.
 
 tailcat
   tailcat is a separate program by Tailscale Inc & contributors, licensed
@@ -36,6 +32,6 @@ tailcat
 
 Original material
   The door, control route, placement and client modules, the zh/en
-  dictionaries, the icon (icon.svg) and the documentation were written for
+  dictionaries, the icon (icon.png) and the documentation were written for
   this project. "DeepSeek", "DeepSeek Harness" and "Tailscale" are names of
   their respective platforms and projects, not a claim of endorsement.

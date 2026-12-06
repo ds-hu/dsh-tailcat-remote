@@ -1,6 +1,8 @@
 <p align="center">
-  <img src="icon.svg" width="88" alt="远程访问：猫耳钥匙孔图标">
+  <img src="docs/assets/character.jpg" width="560" alt="猫耳少女抱着像素猫玩偶，身后的屏幕上显示 tailscale up">
 </p>
+
+<p align="center"><sub>形象图与图标由 gpt-image-2.6 创作。</sub></p>
 
 <h1 align="center">远程访问 · Remote Access</h1>
 
@@ -26,6 +28,10 @@ DeepSeek Harness 默认只在本机监听。想从笔记本、手机或另一台
 
 <p align="center">
   <img src="docs/screenshots/12-sidebar-page.png" alt="侧栏入口打开的三段式控制台：总览/设置/诊断三间房、本机 Harness 与客户端之间的尾线、高亮的二维码入口和默认遮罩的配对票根" width="860">
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/15-keeper.png" alt="看家卡：形象图圆形头像、玫瑰蝴蝶结、像素猫与「猫猫看家」说明" width="720">
 </p>
 
 ## 能带来什么
@@ -199,7 +205,7 @@ dsh plugin --profile web add @ds-hu/dsh-tailcat-remote
 - [技术说明](docs/TECHNICAL.md)：door、supervisor、请求路径、生命周期、失败模式。
 - [Host ↔ 面板契约](docs/CONTRACT.md)：JSON API、状态字段、错误码。
 - [安全说明](docs/SECURITY.md)：信任边界、凭据、轮换、已知限制。
-- [NOTICE](NOTICE)：tailcat、共享核心 `tailcat-webui` 与猫图标的第三方归属。
+- [NOTICE](NOTICE)：tailcat、共享核心 `tailcat-webui`，以及形象图/图标的来源与第三方归属。
 
 ## 许可
 
