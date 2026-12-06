@@ -79,6 +79,6 @@
     "check": "node --check index.js && node --check client.js && node --test"
   },
   "dependencies": {
-    "tailcat-webui": "^0.1.0"
+    "tailcat-webui": "^0.2.0"
   }
 }
