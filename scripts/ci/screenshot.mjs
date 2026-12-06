@@ -84,8 +84,8 @@ try {
   const keeper = surface.locator('[data-testid="keeper"]').first();
   await keeper.scrollIntoViewIfNeeded();
   await page.waitForTimeout(300);
-  await keeper.screenshot({ path: path.join(outDir, '14-keeper.png') });
-  console.log('captured 14-keeper.png');
+  await keeper.screenshot({ path: path.join(outDir, '15-keeper.png') });
+  console.log('captured 15-keeper.png');
   const ticket = surface.locator('[data-testid="ticket"]').first();
   await ticket.scrollIntoViewIfNeeded();
   await page.waitForTimeout(300);

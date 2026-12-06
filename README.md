@@ -31,7 +31,7 @@ DeepSeek Harness 默认只在本机监听。想从笔记本、手机或另一台
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/14-keeper.png" alt="看家卡：形象图圆形头像、玫瑰蝴蝶结、像素猫与「猫猫看家」说明" width="720">
+  <img src="docs/screenshots/15-keeper.png" alt="看家卡：形象图圆形头像、玫瑰蝴蝶结、像素猫与「猫猫看家」说明" width="720">
 </p>
 
 ## 能带来什么
