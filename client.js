@@ -2356,14 +2356,13 @@ window.__ModuleLoader__.load({
         border-radius: 50%;
         transform: rotate(-6deg);
       }
-      .tcr-seal .tcr-portrait {
+      .tcr-seal-img {
         display: block;
         width: 34px;
         height: 34px;
         border: 1px solid var(--tcr-accent-fill);
         border-radius: 50%;
         object-fit: cover;
-        object-position: 50% 25%;
       }
       .tcr-seal .tcr-bow { position: absolute; top: -7px; right: -7px; transform: rotate(10deg); }
       .tcr-bow, .tcr-pixel-cat { display: block; }
@@ -2769,7 +2768,7 @@ window.__ModuleLoader__.load({
         background: var(--tcr-paper);
         box-shadow: 0 0 0 1px var(--tcr-line-soft);
       }
-      .tcr-keeper-text { max-width: 58ch; margin-top: 5px; color: var(--tcr-muted); font-size: 12.5px; line-height: 1.65; }
+      .tcr-keeper-text { max-width: 44em; margin-top: 5px; color: var(--tcr-muted); font-size: 12.5px; line-height: 1.65; }
       .tcr-keeper-credit { margin-top: 7px; color: var(--tcr-faint); font-size: 10.5px; letter-spacing: 0.02em; }
       .tcr-keeper-plush { flex: 0 0 auto; margin-left: auto; color: var(--tcr-ink); opacity: 0.82; }
 
@@ -2893,7 +2892,7 @@ window.__ModuleLoader__.load({
         .tcr-ticket-side::after { top: -7.5px; right: -7.5px; left: auto; bottom: auto; }
         .tcr-ticket-side .tcr-seal { width: 44px; height: 44px; }
         .tcr-ticket-side .tcr-barcode { width: 64px; height: 20px; margin: 0 0 0 auto; }
-        .tcr-ticket-side .tcr-seal svg { width: 24px; height: 24px; }
+        .tcr-ticket-side .tcr-seal .tcr-bow { width: 18px; height: auto; }
         .tcr-ticket-address { flex-basis: 160px; font-size: 12px; }
         .tcr-ticket-qr { padding: 10px; }
         .tcr-ticket-qr { align-self: stretch; width: auto; }
@@ -2903,7 +2902,7 @@ window.__ModuleLoader__.load({
         .tcr-keeper-art .tcr-portrait { width: 68px; height: 68px; }
         .tcr-keeper-title { font-size: 17px; }
         .tcr-keeper-plush { display: none; }
-        .tcr-seal .tcr-portrait { width: 26px; height: 26px; }
+        .tcr-seal-img { width: 26px; height: 26px; }
         .tcr-drawer-head {
           grid-template-columns: minmax(0, 1fr) 18px;
           grid-template-areas: 'title chevron' 'summary summary';
@@ -4013,7 +4012,7 @@ window.__ModuleLoader__.load({
           h(
             'div',
             { className: 'tcr-ticket-side' },
-            h('span', { className: 'tcr-seal' }, h(PortraitMark, { size: 34 }), h(RibbonBow, { size: 20 })),
+            h('span', { className: 'tcr-seal' }, h('img', { className: 'tcr-seal-img', src: BRAND_ICON, alt: '', width: 34, height: 34, decoding: 'async' }), h(RibbonBow, { size: 20 })),
             h('span', { className: 'tcr-ticket-word' }, t('ticketSealWord')),
             h('span', { className: 'tcr-ticket-number' }, `#${pairing.port ?? '—'}`),
             h('span', { className: 'tcr-barcode', 'aria-hidden': 'true' }),
