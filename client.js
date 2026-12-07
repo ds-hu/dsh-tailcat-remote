@@ -3171,7 +3171,7 @@ window.__ModuleLoader__.load({
       .tcr-log summary::-webkit-details-marker { display: none; }
       .tcr-log-chevron { display: inline-flex; margin-left: auto; color: var(--tcr-muted); transition: transform 0.15s ease; }
       .tcr-log[open] .tcr-log-chevron { transform: rotate(180deg); }
-      .tcr-log-hint { margin: 0 18px 8px; }
+      .tcr-log .tcr-log-hint { margin: 0 18px 8px; }
       .tcr-log-body {
         max-height: 220px;
         margin: 0 18px 16px;
@@ -3316,8 +3316,9 @@ window.__ModuleLoader__.load({
         .tcr-extra-row { grid-template-columns: minmax(0, 1fr) 36px; }
         .tcr-extra-row > .tcr-input:first-child { grid-column: 1 / -1; }
         .tcr-panel, .tcr-install { padding: 14px; }
+        .tcr-panel.tcr-log-card { padding: 0; }
         .tcr-log summary { padding: 13px 14px; }
-        .tcr-log-hint { margin: 0 14px 8px; }
+        .tcr-log .tcr-log-hint { margin: 0 14px 8px; }
         .tcr-log-body { margin: 0 14px 14px; }
         .tcr-facts { grid-template-columns: minmax(0, 1fr); }
         .tcr-recent-row { grid-template-columns: 1.5fr 0.7fr 0.8fr; }
