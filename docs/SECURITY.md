@@ -1,6 +1,6 @@
 # 安全说明
 
-远程访问把一个本来只对本机开放的 Web GUI 交给 tailcat 隧道。它复用 DSH 的浏览器会话机制，但把首次访问变成了自动认领，因此确实扩大了可达范围。这份文档说明信任边界、已知限制和推荐配置。
+远程访问把一个本来只对本机开放的 Web GUI 交给 tailcat 隧道。它不改变 DSH 自己的登录模型，但确实扩大了可达范围，并增加了一个门卫能力层。这份文档说明信任边界、已知限制和推荐配置。
 
 ## 信任边界
 
@@ -14,7 +14,7 @@ tailcat DERP / 直连（加密）
 tailcat serve（本机进程）
    │  13080 → Unix socket 0600（Windows 默认回环 TCP）
    ▼
-Door ──► DSH Connection（cookie、Host、Origin、owner）
+Door ──► DSH Connection（Host/Origin、admit、门卫能力 provider、其他 provider）
    │
    ▼
 DSH Web / API / WebSocket
@@ -22,14 +22,21 @@ DSH Web / API / WebSocket
 
 - **Door 不是公网监听。** 默认只创建 `$DSH_HOME/tailcat-remote.sock`（0600），本机其他用户不能连接；同用户的本地进程可以连接，这是本机进程信任模型的自然结果。
 - **tailcat 是唯一的隧道入口。** Linux/macOS 上插件不打开 TCP 端口；Windows 上 tailcat 不支持 Unix socket 目标，door 绑定 `127.0.0.1` 的 TCP 端口，仍不对局域网开放。只有 `tailcat serve` 能把虚拟端口 13080 映射到 door。
-- **鉴权由 DSH 签发，door 不自己造凭据。** Door 没有账号体系；它只在无 cookie 的 `GET /` 上调用 `authorizeIndex`，让 DSH 用本机 launch token 签出与本地 token 登录等价的 HttpOnly 会话。远程不是低权限访客：拿到会话的人在该 authority 下拥有 owner 权限，这里没有多用户隔离。
-- **地址是一份凭据。** tailcat 地址本身足以建立隧道；没有设备白名单时，拿到地址就能到达 door，并由 door 自动换取会话。地址应当按密码对待。
+- **门卫能力和 provider 由插件管理。** Door 不做账号体系；bootstrap 时调用 `connection.admit()`，由 DSH 依次询问已注册的认证 provider。本插件的 provider 只接受一个 per-Host 的随机能力 cookie，成功后返回共享的 owner Peer。DSH 自己的认证 provider（例如本机 Token 登录）照常工作。
+- **地址是一份凭据。** tailcat 地址本身足以建立隧道；没有设备白名单时，拿到地址的浏览器首次访问 `GET /` 就会自动得到门卫能力 cookie，从而以 owner 身份进入。使用同一远程 authority 的所有浏览器共享这一能力和同一个 owner Peer；它们不是 DSH 的登录/设备会话，DSH 的设备/登录管理无法列出或注销它们。地址应当按密码对待。
 
-## 首次访问如何自动取得会话
+## 首次访问如何获得门卫能力
 
-远程浏览器第一次打开 `http://127.0.0.1:18080/` 时没有 DSH cookie，也不会看到登录页。Door 只在这个精确时刻调用 DSH 的 `authorizeIndex`，后者用 Host 进程持有的一次性 token 签发一个绑定 `127.0.0.1:18080` 的 HttpOnly cookie，并回 303 到 `./`。token 不出现在远程 URL 里。
+远程浏览器第一次打开 `http://127.0.0.1:18080/` 时没有门卫 cookie，也不会看到登录页。Door 只在无 token 的 `GET /` 上调用 `connection.admit()`；收到 `{ rejection: 401 }` 时，它写入本插件的能力 cookie 并回 303 到 `./`：
 
-副作用是：**能在 tailcat 上到达 door 的客户端，会自动获得一个 DSH 浏览器会话**。这正是“有地址就能访问、不用输入 token”的设计目标，也意味着地址泄露等于会话泄露。设备白名单是限制这一点的机制。
+- **能力秘密：** Host 启动时生成一份 32 字节随机值（base64url），只保存在进程内存里，不写盘、不进日志或快照；Host/插件重载即换新。
+- **cookie 名：** `dsh-tailcat-` 加规范化 `Host` authority（含端口）的 SHA-256 base64url。cookie 按 host 作用域，所以同一台机器上不同端口的 DSH 实例不会互相覆盖，也不会接受为其他 authority 签发的 cookie。
+- **属性：** `HttpOnly; Path=/; SameSite=Lax`。Door 只允许明文 HTTP 的 Web listener，因此不加 `Secure`。
+- **校验：** provider 要求该 cookie 恰好出现一次，并用常量时间比较验证；成功后返回同一个 owner Peer。
+
+bootstrap 之外（资源、API、WebSocket 升级），door 不解析请求体，原样转发。**这不是 DSH 的浏览器登录或设备会话**：DSH 的设备/登录管理不会列出这些远程浏览器，也无法按 DSH 会话注销它们；本插件也不提供按浏览器退出。DSH 自己的本机 Token 登录仍然存在，并走它自己的 provider。所有使用相同远程 authority 的浏览器共享同一个能力和 owner Peer。
+
+副作用是：**能在 tailcat 上到达 door 的客户端，会自动获得门卫能力**。这正是“有地址就能访问、不用在远程地址输入 token”的设计目标，也意味着地址泄露等于访问权泄露。设备白名单是限制这一点的机制。
 
 ## 设备白名单
 
@@ -47,19 +54,21 @@ tailcat genkey --client --key=client-default
 
 ## 地址轮换
 
-“更换地址”会覆盖保存的 tailcat 服务器密钥、重启隧道，使旧地址立即失效。它**不会**撤销已经签发的 DSH 浏览器 cookie：DSH 没有对外的“撤销这个 cookie”接口，插件也不伪造一个。旧浏览器会一直持有会话，直到 cookie 到期或对应的浏览器会话记录被清除。
+“更换地址”会覆盖保存的 tailcat 服务器密钥、重启隧道，使旧地址立即失效。它**不会**轮换门卫能力：能力值和认证 provider 属于当前 Host 进程，只有 Host/插件重载或停用插件才会生成新的随机值，旧 cookie 也才随之失效。停止隧道会切断访问路径，但不会更换能力；重新启动隧道后，持有原 cookie 的浏览器仍会通过。DSH 的设备/登录管理看不到这些浏览器，也无法按 DSH 会话注销它们；本插件也不提供按浏览器退出。
+
+旧地址失效后，只使用旧地址的浏览器无法再连接；但能力值本身没有变化，一旦同一 Host 有新的可达地址，旧的 cookie 仍会被接受，直到 Host/插件重载。这正是地址轮换不能代替能力撤销的原因。
 
 如果地址已经泄露，正确顺序是：
 
-1. 在面板更换地址；
-2. 在 DSH 的会话/凭据管理里撤销旧会话（如果当前版本提供该入口）；
-3. 检查白名单，必要时先加白名单再分享新地址。
+1. 在面板更换地址，使旧地址立即失效；
+2. 检查并收紧客户端公钥白名单，移除不再信任的设备；
+3. 如果必须让已经拿到能力 cookie 的浏览器立即失效，重载 Host/插件（或停用插件）；只停止隧道会切断访问路径，但能力值不变。DSH 的设备/会话管理对此无效。
 
-只做第 1 步不足以让已拿到 cookie 的攻击者下线。
+只做第 1 步不会更换能力；旧浏览器持有的能力仍然有效直到 Host/插件重载。单个能力值不能被单独作废，真正的撤销在 tailnet 层：客户端公钥、白名单和隧道本身。
 
 ## 可配置的 tailcat 服务器行为
 
-面板的“隧道与身份”“中继与地址”“访问与凭据”“自动化”四页会改变 tailcat 的真实启动参数。默认值与旧版本一致；改动需要理解各自的信任影响：
+面板的“隧道与身份”“中继”“地址与区域”“访问与凭据”“自动化与界面”五个抽屉会改变 tailcat 的真实启动参数。默认值与旧版本一致；改动需要理解各自的信任影响：
 
 - **密钥名与地址模式。** `stable` 保存密钥并复用地址；`ephemeral` 每次启动生成新地址。两者都通过 tailcat 的 `genkey`/`serve --key` 实现；面板不会把私钥发到客户端。
 - **PSK 关闭（`psk: false`）。** 地址会去掉 WireGuard 预共享密钥，缩短但削弱一层凭据；只应为了兼容旧客户端而临时使用。`hybrid` 是实验性混合后量子握手，必须与 PSK 同时开启；客户端不支持时会连不上。
@@ -90,13 +99,15 @@ tailcat genkey --client --key=client-default
 
 - **Host 的暴露面不变。** 桌面 Host 只监听 `127.0.0.1` 上由系统分配的随机端口；door 仍是 Unix socket（Linux/macOS）或仅绑定 `127.0.0.1` 的 TCP（Windows）。随机端口不会暴露给 tailcat 或局域网，它只在 Host 内部被 door 读取。
 - **默认长期在线。** 桌面应用通常常驻系统托盘，关闭窗口不结束 Host，隧道因此默认一直可用。要撤销这条访问路径，从托盘退出应用，或在面板停止隧道。
-- **同一份凭据。** 远程浏览器经 door 拿到的仍是 DSH 的普通浏览器会话 cookie，只是绑定到远程实际使用的 authority（`127.0.0.1:18080`）。本机窗口和远程浏览器共享同一个 Host、同一份凭据存储、同一个 agent 会话——这不是多用户隔离，只把地址给信任的人。
+- **远程浏览器不是 DSH 会话。** 远程浏览器经 door 拿到的是本插件的门卫能力 cookie，绑定到远程实际使用的 authority（`127.0.0.1:18080`）；它不是 DSH 的普通浏览器会话 cookie。桌面窗口和远程浏览器共享同一个 Host 和同一个 agent 会话；所有远程浏览器再共享同一个门卫能力和 owner Peer。DSH 的设备/登录管理不会列出这些浏览器，也无法单独注销它们——这不是多用户隔离，只把地址给信任的人。
+- **桌面宿主额外安装的认证组件。** 目标桌面 profile 在 Web bundle 之外还包含私有的 `@deepseek-ai/dsh-desktop-host`，并在 `runProfile` 之后安装 `DesktopAuthentication`。本插件的 provider 通过公开的 `connection.authentication` 注册，不依赖也不修改这些私有组件；桌面 CI 用 web 派生 profile 近似，无法复现它们。
 - **桌面独有能力不会被远程放大。** Browser 侧边栏标签、原生文件对话框、平台账号登录等能力只在 Electron 窗口内存在；远程浏览器只能看到普通 Web 界面。
 - **升级会短暂断开。** 桌面应用升级会重启 Host，隧道随之重建；保存的 tailcat 密钥和地址不变，但重连前远程页面不可用。
 
 ## 已知限制
 
-- **Door 只支持明文 HTTP 的 Web listener。** 如果 DSH 配置了 TLS，插件拒绝启动 door（`door-tls-unsupported`）。原因是没有可重放的 `Set-Cookie` 语义：远程客户端看到的是 `http://127.0.0.1:18080`，把 `Secure` cookie 直接搬过去会失效。要在 TLS 场景使用，应让 tailcat 映射到一个明确终止 TLS 的反向代理，并单独评估 cookie 属性；当前版本不提供这个模式。
+- **远程浏览器共享一个门卫能力。** 同一 Host 与远程 authority 的所有远程浏览器共享一个能力值和一个 owner Peer；DSH 的设备/登录管理不列出它们，本插件也不提供逐浏览器退出。撤销只能通过 tailnet 层（移除客户端公钥、收紧白名单）、Host/插件重载或停止隧道。
+- **Door 只支持明文 HTTP 的 Web listener。** 如果 DSH 配置了 TLS，插件拒绝启动 door（`door-tls-unsupported`）。原因是 door 本身是 tailcat 隧道后面的明文 HTTP 远程端点，不终止 TLS：它不会把 HTTPS listener 的证书/协议透传给远程浏览器，也不在隧道里提供 TLS 终止。要在 TLS 场景使用，应让 tailcat 映射到一个明确终止 TLS 的反向代理并单独评估；当前版本不提供这个模式。
 - **`listen: tcp` 会扩大本机可达面。** 绑定 `127.0.0.1` 后，本机任何进程都能访问 door；Unix socket 0600 是 Linux/macOS 的默认值。Windows 因 tailcat 不支持 Unix socket 目标而默认 tcp；不要把该端口转发到局域网。
 - **tailcat 自身的信任假设。** 插件信任 tailcat 二进制、它的 DERP map、本机代理配置和本机用户环境。请从可信来源安装 tailcat，并保持更新；Unix-socket door 和 `--log` 需要 tailcat 0.8.0 或更新。
 - **自定义 DERP map 是一个信任锚。** 面板可选的 map URL 决定 Host 和客户端使用哪些中继。恶意 map 可以把中继指向攻击者；WireGuard 仍加密内容，但连接时间、流量大小和端点等元数据会暴露。只使用自己控制或明确信任的 map。
@@ -107,7 +118,7 @@ tailcat genkey --client --key=client-default
 - **额外端口会扩大暴露面。** `extraTargets` 让 tailcat serve 把更多本机端点映射进隧道；每个目标都应按“可被所有已授权客户端访问”来评估。不要映射管理端口、数据库、局域网地址或没有独立认证的服务。
 - **地址格式与 `psk` 是安全取舍。** 关闭 PSK 或启用 `hybrid` 会改变地址和握手；`fullAddress` 把中继节点写进地址。它们都在面板中明确标注“会变地址”，不会静默发生。
 - **二维码等同地址。** 二维码只编码 tailcat 地址；截图、投屏或转发二维码与转发地址等价。面板默认遮罩地址，但这只是防肩窥展示，不是加密：复制、二维码和 DevTools 仍能得到真实值。
-- **本插件没有经过独立安全审计。** 它复用 DSH 的认证路径，但没有形式化验证。
+- **本插件没有经过独立安全审计。** 它通过 DSH Connection 的公开认证扩展点工作，但没有经过独立安全审计或形式化验证。
 
 ## 推荐配置
 
@@ -125,4 +136,4 @@ tailcat genkey --client --key=client-default
 
 <https://github.com/ds-hu/dsh-tailcat-remote/security/advisories/new>
 
-不要在公开 issue 中附带真实地址、私钥或 cookie。
+不要在公开 issue 中附带真实地址、私钥或门卫能力 cookie。
