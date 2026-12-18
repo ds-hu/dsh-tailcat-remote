@@ -18,6 +18,7 @@ const natives = {
   withResolvers: Promise.withResolvers,
   promiseTry: Promise.try,
   toSorted: Array.prototype.toSorted,
+  toReversed: Array.prototype.toReversed,
   canParse: URL.canParse,
   urlParse: URL.parse,
 };
@@ -26,6 +27,7 @@ delete AbortSignal.any;
 delete Promise.withResolvers;
 delete Promise.try;
 delete Array.prototype.toSorted;
+delete Array.prototype.toReversed;
 delete URL.canParse;
 delete URL.parse;
 
@@ -37,6 +39,7 @@ assert.equal(
 assert.equal(typeof Promise.withResolvers, 'undefined');
 assert.equal(typeof Promise.try, 'undefined');
 assert.equal(typeof Array.prototype.toSorted, 'undefined');
+assert.equal(typeof Array.prototype.toReversed, 'undefined');
 assert.equal(typeof URL.canParse, 'undefined');
 assert.equal(typeof URL.parse, 'undefined');
 
@@ -81,6 +84,11 @@ after(() => {
     writable: true,
     value: natives.toSorted,
   });
+  Object.defineProperty(Array.prototype, 'toReversed', {
+    configurable: true,
+    writable: true,
+    value: natives.toReversed,
+  });
   Object.defineProperty(URL, 'canParse', {
     configurable: true,
     writable: true,
@@ -107,6 +115,7 @@ test('installs every API the WebUI calls without a fallback', () => {
   assert.equal(typeof Promise.withResolvers, 'function');
   assert.equal(typeof Promise.try, 'function');
   assert.equal(typeof [].toSorted, 'function');
+  assert.equal(typeof [].toReversed, 'function');
   assert.equal(typeof URL.canParse, 'function');
   assert.equal(typeof URL.parse, 'function');
 });
@@ -142,14 +151,18 @@ test('AbortSignal.any adopts an already-aborted source', () => {
   assert.equal(combined.reason, reason);
 });
 
-test('Promise.withResolvers and toSorted behave as the WebUI expects', async () => {
+test('Promise.withResolvers, toSorted and toReversed behave as the WebUI expects', async () => {
   const resolvers = Promise.withResolvers();
   resolvers.resolve('value');
   assert.equal(await resolvers.promise, 'value');
 
-  const input = [3, 1, 2];
-  assert.deepEqual(input.toSorted((a, b) => a - b), [1, 2, 3]);
-  assert.deepEqual(input, [3, 1, 2], 'toSorted must not mutate its receiver');
+  const sorted = [3, 1, 2];
+  assert.deepEqual(sorted.toSorted((a, b) => a - b), [1, 2, 3]);
+  assert.deepEqual(sorted, [3, 1, 2], 'toSorted must not mutate its receiver');
+
+  const reversed = [3, 1, 2];
+  assert.deepEqual(reversed.toReversed(), [2, 1, 3]);
+  assert.deepEqual(reversed, [3, 1, 2], 'toReversed must not mutate its receiver');
 });
 
 test('URL.canParse answers like the native and never throws', () => {
@@ -203,13 +216,13 @@ test('a newer revision re-runs over an older report', () => {
   // The harness swaps a bundle in place on a rebuild: the file executes again
   // in a page that already has the previous revision's report.
   delete globalThis.__cuplivoHarnessCompat;
-  globalThis.__cuplivoHarnessCompat = { revision: 1, missing: [] };
+  globalThis.__cuplivoHarnessCompat = { revision: 2, missing: [] };
   delete URL.canParse;
   assert.equal(typeof URL.canParse, 'undefined');
 
   const report = runBundle();
 
-  assert.equal(report.revision, 2);
+  assert.equal(report.revision, 3);
   assert.equal(typeof URL.canParse, 'function', 'the new revision must install its new API');
   assert.ok(report.installed.includes('URL.canParse'));
 });
@@ -232,4 +245,5 @@ test('an engine without AbortController or URL is reported, not fatal', () => {
   assert.deepEqual([...report.missing], ['AbortSignal.any', 'URL.canParse', 'URL.parse']);
   assert.equal(vm.runInContext('typeof Promise.withResolvers', context), 'function');
   assert.equal(vm.runInContext('typeof [].toSorted', context), 'function');
+  assert.equal(vm.runInContext('typeof [].toReversed', context), 'function');
 });

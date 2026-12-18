@@ -1,3 +1,4 @@
+import { createCapabilitySession } from './src/auth.js';
 import { Config, resolveConfig } from './src/config.js';
 import { registerControl } from './src/control.js';
 import { errorMessage } from './src/errors.js';
@@ -7,7 +8,7 @@ import { RemoteAccess } from './src/remote.js';
 export const name = 'dsh-tailcat-remote';
 
 /** Host services the plugin requires before it can activate. */
-export const inject = ['connection', 'webServer', 'subprocess'];
+export const inject = ['connection', 'connection.authentication', 'webServer', 'subprocess'];
 
 export { Config };
 
@@ -18,7 +19,9 @@ export { Config };
  */
 export function apply(ctx, rawConfig) {
   const config = resolveConfig(rawConfig);
-  const remote = new RemoteAccess(ctx, config);
+  const session = createCapabilitySession(ctx);
+  ctx.effect(() => () => session.dispose(), 'tailcat-remote: capability session');
+  const remote = new RemoteAccess(ctx, config, { session });
 
   ctx.effect(() => registerControl(ctx, remote), 'tailcat-remote: control route');
   ctx.effect(() => {

@@ -2,10 +2,11 @@
  * CI-only browser check of the panel as a remote visitor of the desktop profile.
  *
  * The desktop host is already running when this script starts; `DSH_REMOTE_URL`
- * is the door's own address, not the Host's token URL. Nothing here carries the
- * launch token: the door must exchange the address for a browser session, the
- * app must boot in an ordinary browser, and the panel must report the desktop
- * surface. The screenshot is uploaded as a workflow artifact for review.
+ * is the door's own address, not the Host's token URL. Nothing here carries a
+ * DSH launch token: the door issues its own capability cookie on the first
+ * navigation, the app must boot in an ordinary browser, and the panel must
+ * report the desktop surface. DSH token login is not involved on this path. The
+ * screenshot is uploaded as a workflow artifact for review.
  */
 
 import fs from 'node:fs';
@@ -34,8 +35,8 @@ page.on('console', (message) => {
 page.on('pageerror', (error) => console.log('[pageerror]', error.message));
 
 try {
-  // The door answers this navigation with the session cookie; the browser then
-  // loads the ordinary Web GUI.
+  // The door answers this navigation with its capability cookie; the browser
+  // then loads the ordinary Web GUI.
   await page.goto(url, { waitUntil: 'domcontentloaded' });
   await enterRemotePage(page);
 

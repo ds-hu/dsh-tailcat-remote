@@ -38,20 +38,22 @@ DeepSeek Harness 默认只在本机监听。想从笔记本、手机或另一台
 
 - **一个地址，跨网络进入。** 不开公网端口，`tailcat` 走 DERP 中继或直连，浏览器最终访问客户端自己的 `127.0.0.1`。
 - **扫码或复制即可配对。** 地址默认遮罩为长串 `*`，点“显示地址”才展开；复制按钮始终复制完整值。票根上先用高亮的一行点开二维码，推荐客户端 Easy DSH 一扫就进。
-- **额外端口映射。** “隧道与身份”页可以把更多 loopback 端口或 Unix socket 映射进隧道，每行一个 `virtual:target`；door 端口保留，重复/冲突会被拒绝。tailcat 的 `ssh`、`files`、`exec`、`exit-node`、`perf`、`all` 等服务模式故意不开放，避免把整机网络、任意命令或文件系统交给地址持有者；需要时直接用 tailcat CLI。
+- **额外端口映射。** “隧道与身份”抽屉可以把更多 loopback 端口或 Unix socket 映射进隧道，每行一个 `virtual:target`；door 端口保留，重复/冲突会被拒绝。tailcat 的 `ssh`、`files`、`exec`、`exit-node`、`perf`、`all` 等服务模式故意不开放，避免把整机网络、任意命令或文件系统交给地址持有者；需要时直接用 tailcat CLI。
 - **三间房，一页只做一件事。** 总览回答“现在能不能进、怎么进”；设置用五个折叠抽屉管理 tailcat 开关，每个抽屉单独保存；诊断把运行事实、安装器、连接历史和日志收进角落。字段旁标注来源（配置文件 / 面板）和影响（重启 / 会变地址）。
 - **白名单限制谁能连。** 默认只有地址这一把钥匙；添加客户端公钥后，未授权设备在 tailcat 握手阶段就被拒绝。
 - **地址可换，进程可管。** 在 **设置 → 远程访问** 里启动、停止、重启、轮换地址，查看中继区域、最近连接、拒绝记录和错误信息。轮换时可固定到指定区域或 DERP 主机。
 - **中继可自带，地址格式可选。** 可选填 DERP map URL，用自己经常更换的中继；稳定密钥下短地址和已配对设备不受影响，留空则沿用原有 map（profile 配置或官方）。需要客户端零配置时改用内嵌中继的完整地址。
-- **侧边栏入口可关。** 默认在侧边栏的面板列表里留一行快捷入口，点开就是同一个页面；「自动化」页的开关能直接关掉它，设置里的入口始终保留，刷新页面生效。
-- **登录在后台自动完成。** 第一次打开远程地址时没有登录页：door 用本机进程的 launch token 向 DSH 换一个绑定远程 authority 的 HttpOnly 会话并 303 到 `./`，之后浏览器沿用 cookie。token 不会出现在远程 URL 里，远程会话与本机 token 登录等价。
+- **侧边栏入口可关。** 默认在侧边栏的面板列表里留一行快捷入口，点开就是同一个页面；「自动化与界面」抽屉的开关能直接关掉它，设置里的入口始终保留，刷新页面生效。
+- **第一次访问自动进入。** 第一次打开远程地址时没有 DSH 登录页：门卫会为本 Host 与当前远程 authority 签发一个随机的 HttpOnly 能力 cookie 并 303 到 `./`，之后的请求靠它通过。远程浏览器不是 DSH 的登录/设备会话，DSH 本机的 Token 登录仍然存在；远程 URL 里也不会出现 token。
 - **本机与远程同一页。** 页面本身通过 DSH 的 owner API 工作，在本机操作和远程操作一致。
 
 <p align="center">
-  <img src="docs/screenshots/06-settings-light.png" alt="设置页：隧道与身份、中继、地址与区域、访问与凭据、自动化五个折叠抽屉，每个抽屉独立保存并标注影响" width="860">
+  <img src="docs/screenshots/06-settings-light.png" alt="设置房间：隧道与身份、中继、地址与区域、访问与凭据、自动化五个折叠抽屉，每个抽屉独立保存并标注影响" width="860">
 </p>
 
 ## 安装
+
+需要 **DSH 0.3.0-rc.2 或更新的 0.3.x** 和 **Node 24.22.3+（24.x）或 26.13.1+**（见 `package.json` 的 `engines`）。
 
 把插件装进 web profile：
 
@@ -59,37 +61,26 @@ DeepSeek Harness 默认只在本机监听。想从笔记本、手机或另一台
 dsh plugin --profile web add @ds-hu/dsh-tailcat-remote
 ```
 
-把包加进 profile 的 `dsh.profile.bundles`，然后重启 `dsh web`：
-
-```json
-{
-  "dsh": {
-    "profile": {
-      "bundles": ["…", "@ds-hu/dsh-tailcat-remote"]
-    }
-  }
-}
-```
-
-也可以在 **插件管理** 里安装这个 bundle，效果相同。
+`dsh plugin add` 会安装包，并把条目同步进该 profile 的 `dsh.profile.bundles`；不需要手动编辑清单。装好后重启 `dsh web`。也可以在 **插件管理** 里安装这个 bundle，效果相同。
 
 ### 桌面版（Electron 桌面应用）
 
-桌面版运行的是名为 `desktop` 的 profile（`$DSH_HOME/profiles/desktop`），内容就是 Web 应用的同一套 bundle。它只监听 `127.0.0.1` 上由系统分配的**随机端口**，插件在运行时读取这个端口，**不需要任何端口配置**。
+桌面版运行的是名为 `desktop` 的 profile（`$DSH_HOME/profiles/desktop`）。它在 Web 应用的两个 bundle 之外还包含私有的 `@deepseek-ai/dsh-desktop-host`（由桌面应用提供，不要自行安装或删除），桌面宿主还会在 `runProfile` 之后安装 `DesktopAuthentication`。它只监听 `127.0.0.1` 上由系统分配的**随机端口**，插件在运行时读取这个端口，**不需要任何端口配置**。
 
 1. 先打开一次桌面版，让它初始化 `desktop` profile，然后**完全退出**（Windows 上要从托盘图标退出）。
 2. 把插件装进 desktop profile，任选一种：
-   - **推荐**：在桌面版的 **插件管理** 里按包名安装 `@ds-hu/dsh-tailcat-remote`。应用会完成 pnpm 安装、把包写进 `dsh.profile.bundles`，并按提示重启生效。
+   - **推荐**：在桌面版的 **插件管理** 里按包名安装 `@ds-hu/dsh-tailcat-remote`。应用会完成 pnpm 安装、把包同步进目标 profile 的 `dsh.profile.bundles`，并按提示重启生效。
    - **手动**：编辑 `%USERPROFILE%\.dsh\profiles\desktop\package.json`，在 `dependencies` 与 `dsh.profile.bundles` 里各加一项：
 
      ```json
      {
-       "dependencies": { "@ds-hu/dsh-tailcat-remote": "^0.4.1" },
+       "dependencies": { "@ds-hu/dsh-tailcat-remote": "^0.6.0" },
        "dsh": {
          "profile": {
            "bundles": [
              "@deepseek-ai/dsh-base",
              "@deepseek-ai/dsh-web-app",
+             "@deepseek-ai/dsh-desktop-host",
              "@ds-hu/dsh-tailcat-remote"
            ]
          }
@@ -99,15 +90,15 @@ dsh plugin --profile web add @ds-hu/dsh-tailcat-remote
 
      然后在 `%USERPROFILE%\.dsh\profiles\desktop` 里运行 `pnpm install`，再打开桌面版。
 
-     用 npm 全局安装的 `dsh` 会拒绝 `--profile desktop`；桌面版自带的 `dsh` 命令（如果在应用里安装过）允许这个 profile，但它只做 pnpm 安装，**不会**把包写进 `dsh.profile.bundles`，所以手动路径要自己补上这一项。
+     用 npm 全局安装的 `dsh` 会拒绝 `--profile desktop`；桌面版自带的 `dsh` 命令（如果在应用里安装过）允许这个 profile，并且会像 `dsh plugin add` 一样把包同步进目标 profile 的 `dsh.profile.bundles`。手动编辑 `package.json` 的路径仍需自己补上 `dsh.profile.bundles` 这一项并运行 `pnpm install`。
 3. 打开 **设置 → 远程访问**，按下面的步骤安装 tailcat、出示地址；客户端 `tailcat forward` 后即可访问。
 
 **桌面版使用须知**
 
 - **关闭窗口不等于退出。** Windows 上关闭窗口后应用继续在系统托盘运行，远程访问保持可用；从托盘退出应用才会结束 Host，隧道随之断开。
-- **地址不变，重连即可。** 桌面版升级会重启 Host，隧道短暂中断；保存的 tailcat 密钥不变，客户端用同一个地址重新 `tailcat forward` 就行。
+- **地址不变，重连即可。** 桌面版升级会重启 Host，隧道短暂中断；保存的 tailcat 密钥不变，客户端用同一个地址重新 `tailcat forward` 就行。Host 重启也会更换门卫能力，远程浏览器重新打开入口地址即可取得新的。
 - **远程访问看到的是普通 Web 界面。** 桌面专属能力（Browser 侧边栏标签、系统文件对话框、平台账号登录）只在桌面窗口内可用。
-- **不是多用户隔离。** 桌面窗口和远程浏览器共享同一个 Host、同一份凭据和同一个 agent 会话，只把地址给信任的人。
+- **不是多用户隔离。** 桌面窗口和远程浏览器共享同一个 Host 和同一个 agent 会话；所有远程浏览器共用门卫的一个能力和一个 owner Peer，而不是 DSH 登录会话，所以 DSH 的设备管理看不到它们。只把地址给信任的人。
 
 ### tailcat 会自动安装
 
@@ -131,14 +122,14 @@ dsh plugin --profile web add @ds-hu/dsh-tailcat-remote
 1. 重启 Harness，打开 **设置 → 远程访问**，停在 **总览**。
 2. 如果提示「没有找到 tailcat」，到 **诊断** 里点 **安装受管版本**；否则确认状态是 **在线**，地址已经出现（默认遮罩，点「显示地址」查看）。首次启动要生成保存密钥并探测 DERP 区域，可能需要一分钟。
 3. 在客户端安装推荐客户端 [Easy DSH](https://github.com/ds-hu/easy-dsh/releases)；也可以手动装 tailcat 后用浏览器。
-4. 在票根上点高亮的 **显示二维码**，用 Easy DSH 扫码；或复制地址，在 Easy DSH 的「插件连接」里粘贴。开了白名单时，先把客户端的 `nodekey:` 公钥加进 **设置 → 访问与凭据**。
+4. 在票根上点高亮的 **显示二维码**，用 Easy DSH 扫码；或复制地址，在 Easy DSH 的「插件连接」里粘贴。开了白名单时，先把客户端的 `nodekey:` 公钥加进 **设置 → 远程访问** 的 **访问与凭据** 抽屉。
 5. 隧道稳定后在 Easy DSH 里打开。没有 Easy DSH 时，用票根里的 **手动转发** 命令：
 
    ```sh
    tailcat forward tc… 18080:13080
    ```
 
-   再用浏览器打开 `http://127.0.0.1:18080/`；第一次打开会自动取得会话，不经过登录页。
+   再用浏览器打开 `http://127.0.0.1:18080/`；第一次打开会自动取得门卫能力（一个 HttpOnly cookie），不经过 DSH 登录页；所有使用同一 authority 的远程浏览器共享这个能力。
 
 <p align="center">
   <img src="docs/screenshots/03-qr-light.png" alt="票根展开二维码：高亮的「隐藏二维码」行在手动转发命令之上，二维码旁边写着推荐用 Easy DSH 扫码" width="720">
@@ -146,7 +137,7 @@ dsh plugin --profile web add @ds-hu/dsh-tailcat-remote
 
 ### 自定义 DERP map（可选）
 
-默认使用 tailcat 官方中继，留空时插件行为与之前完全一致。如果国内中继经常更换、没有稳定域名，可以在 **设置 → 远程访问 → 中继与地址** 填入 DERP map URL：
+默认使用 tailcat 官方中继，留空时插件行为与之前完全一致。如果国内中继经常更换、没有稳定域名，可以在 **设置 → 远程访问** 的 **中继** 抽屉填入 DERP map URL：
 
 - **地址稳定优先**：保存只重启隧道读取新 map（若隧道在运行），不会重新生成 tailcat 密钥；稳定密钥模式下已配对设备继续使用原地址。
 - **map 必须包含当前密钥的中继区域**（诊断区的“中继区域”）。例如当前是 `304`，map 里就要有 RegionID `304`；区域不匹配时 tailcat 无法建立隧道，插件会恢复上一个 map。
@@ -189,12 +180,12 @@ dsh plugin --profile web add @ds-hu/dsh-tailcat-remote
 
 ## 安全
 
-`tailcat` 地址就是一份凭据。没有白名单时，拿到地址的人就能到达 door，并由 door 自动换到一个绑定远程 authority 的浏览器会话（owner 权限，不经过登录页）。
+`tailcat` 地址就是一份凭据。没有白名单时，拿到地址的人就能通过门卫；第一次访问会自动得到与这个 Host 和远程 authority 绑定的随机能力 cookie。所有使用同一远程 authority 的远程浏览器共享这个能力和一个 owner Peer；它们不是 DSH 的登录/设备会话，DSH 的设备管理不会列出它们，也无法按 DSH 会话注销。真正的访问控制是 tailnet 地址加客户端公钥白名单。
 
 - 给地址配白名单：客户端运行 `tailcat genkey --client --key=client-default`，把打印的公钥加进页面。
-- 更换地址后，旧地址立即失效。已经拿到 DSH cookie 的浏览器不会自动退出，需要按 DSH 的会话管理单独处理。
+- 更换地址后，旧地址立即失效；门卫能力不会随地址轮换，要等 Host 或插件重载才换新。DSH 的设备/会话管理既不列出、也不能注销这些远程浏览器；要收回访问请移除客户端公钥、收紧白名单、停止隧道，或重载 Host/停用插件。
 - 不要直接暴露 3080。在 Linux/macOS 上，插件只让 tailcat 通过一条 0600 的 Unix socket 访问 door；Windows 没有 tailcat Unix-socket 支持，默认使用仅绑定 `127.0.0.1` 的 TCP 端口，仍不对局域网或公网开放。
-- 如果 Web listener 是 HTTPS，door 会拒绝启动；当前版本不支持在 TLS 后面重放 cookie。
+- 如果 Web listener 是 HTTPS，door 会拒绝启动（`door-tls-unsupported`）；door 是明文 HTTP 的远程端点，不终止 TLS。
 - 桌面版没有额外的网络暴露：Host 仍只监听 `127.0.0.1` 的随机端口，door 在 Windows 上仍只绑定 `127.0.0.1:13080`。但桌面版通常常驻托盘，意味着隧道默认长期在线；从托盘退出应用即撤销这条访问路径。
 
 完整威胁模型、限制和检查清单见 [安全说明](docs/SECURITY.md)。
