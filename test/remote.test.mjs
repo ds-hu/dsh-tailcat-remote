@@ -132,6 +132,8 @@ function fakeDoor() {
  * @param {object} [options.door] - fake door.
  * @param {number} [options.webPort] - Host Web port.
  * @param {object} [options.config] - raw config patch.
+ * @param {object} [options.session] - capability session handed to the door.
+ * @param {Function} [options.createDoor] - door factory override.
  * @returns {RemoteAccess} runtime under test.
  */
 function makeRemote(options = {}) {
@@ -151,8 +153,9 @@ function makeRemote(options = {}) {
     socketPath: '/tmp/door.sock',
   });
   const remote = new RemoteAccess(ctx, config, {
+    session: options.session,
     createManager: () => manager,
-    createDoor: () => door,
+    createDoor: options.createDoor ?? (() => door),
   });
   return Object.assign(remote, { manager, door });
 }
@@ -188,6 +191,25 @@ test('the manager options wire the door into the shared core', () =>
     assert.equal(options.installer.releaseTag, 'v0.6.0');
     await options.serve.ready();
     assert.equal(remote.door.calls.start, 1);
+  }));
+
+test('the capability session is handed to the door factory', () =>
+  withTempHome(async () => {
+    const door = fakeDoor();
+    const session = { cookiePairFor: () => undefined };
+    let received;
+    const remote = makeRemote({
+      door,
+      session,
+      createDoor: (...args) => {
+        received = args;
+        return door;
+      },
+    });
+
+    assert.equal(received[1].port, 13080);
+    assert.equal(received[3], session, 'the door factory receives the session as its fourth argument');
+    await remote.dispose();
   }));
 
 test('a runtime adapter forwards resolution and spawn to the Host subprocess service', () =>

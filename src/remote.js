@@ -25,7 +25,8 @@ export class RemoteAccess {
   /**
    * @param {object} ctx - Host plugin context.
    * @param {ReturnType<import('./config.js').resolveConfig>} config - resolved config.
-   * @param {object} [options] - test seams.
+   * @param {object} [options] - test seams and the capability session.
+   * @param {object} [options.session] - capability session shared with the door.
    * @param {Function} [options.createManager] - manager factory.
    * @param {Function} [options.createDoor] - door factory.
    */
@@ -34,9 +35,10 @@ export class RemoteAccess {
     this.config = config;
     this.logger = ctx.logger;
     this.surface = surfaceOf(ctx);
+    const session = options.session ?? null;
     this.door = options.createDoor
-      ? options.createDoor(ctx, config, ctx.logger)
-      : new Door(ctx, config, ctx.logger);
+      ? options.createDoor(ctx, config, ctx.logger, session)
+      : new Door(ctx, config, ctx.logger, session);
     this.sidebar = createSidebarPreferenceStore({ dir: dataDir(), logger: ctx.logger });
     this.startPromise = null;
     this.disposed = false;

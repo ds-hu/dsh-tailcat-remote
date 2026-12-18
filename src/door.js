@@ -47,21 +47,26 @@ const STATUS_TEXT = {
 
 /**
  * The tailnet-only door. tailcat maps its virtual port onto this local
- * endpoint; the door lets a peer with the tailcat address exchange that
- * address for the ordinary DSH browser session cookie. Every other request
+ * endpoint. A bootstrap `GET /` with no token is admitted through the Host's
+ * Connection check; when it carries no valid credential yet, the door sets this
+ * plugin's per-Host capability cookie and redirects. Every other request
  * (assets, API, WebSocket upgrades) is a raw byte splice to the real Web
- * listener, preserving the Host header and the bytes on the wire.
+ * listener, preserving the Host header and the bytes on the wire. The capability
+ * cookie is not a DSH browser-session cookie; DSH's own authentication providers
+ * keep working beside this plugin's provider.
  */
 export class Door {
   /**
    * @param {object} ctx - Host plugin context.
    * @param {ReturnType<import('./config.js').resolveConfig>} config - resolved config.
    * @param {any} logger - Host logger.
+   * @param {object} [session] - capability session whose cookie the door issues.
    */
-  constructor(ctx, config, logger) {
+  constructor(ctx, config, logger, session = null) {
     this.ctx = ctx;
     this.config = config;
     this.logger = logger;
+    this.session = session;
     this.endpoint = doorEndpoint(config);
     this.server = null;
     this.sockets = new Set();
@@ -79,7 +84,7 @@ export class Door {
     if (web.protocol !== 'http:') {
       throw new RemoteAccessError(
         'door-tls-unsupported',
-        'The door requires a plain-HTTP Web listener. The current listener serves HTTPS, so the DSH browser cookie could not be replayed through tailcat.',
+        'The door requires a plain-HTTP Web listener. The current listener serves HTTPS, but this door is a plain-HTTP remote endpoint that does not terminate TLS.',
         409,
       );
     }
@@ -293,96 +298,80 @@ export class Door {
       this.splice(socket, buffer);
       return;
     }
-    let rejection;
+    let admission;
     try {
-      rejection = this.ctx.connection.requestRejection({
+      admission = this.ctx.connection.admit({
         method: head.method,
         url: head.target,
         headers: head.headers,
       });
     } catch (error) {
-      this.logger.warn(`tailcat-remote: door trust check failed: ${errorMessage(error)}`);
+      this.logger.warn(`tailcat-remote: door admission check failed: ${errorMessage(error)}`);
       this.respond(socket, 400, 'Bad request\n');
       return;
     }
-    if (rejection === 403) {
-      this.respond(socket, 403, 'Forbidden\n');
+    if (admission && typeof admission === 'object' && 'rejection' in admission) {
+      if (admission.rejection === 403) {
+        this.respond(socket, 403, 'Forbidden\n');
+        return;
+      }
+      if (admission.rejection === 503) {
+        this.respond(socket, 503, 'Service unavailable\n');
+        return;
+      }
+      if (admission.rejection === 401) {
+        this.issueCapability(socket, head);
+        return;
+      }
+      this.respond(socket, 400, 'Bad request\n');
       return;
     }
-    if (rejection === undefined) {
+    if (admission && typeof admission === 'object' && 'peer' in admission) {
       this.splice(socket, buffer);
       return;
     }
-    if (rejection !== 401) {
-      this.respond(socket, 400, 'Bad request\n');
-      return;
-    }
-    this.mintCookie(socket, head);
+    this.logger.warn('tailcat-remote: door admission returned an unexpected result');
+    this.respond(socket, 400, 'Bad request\n');
   }
 
-  /** @private */
-  mintCookie(socket, head) {
+  /**
+   * Answer a bootstrap request with no admitted credential by setting the
+   * per-Host capability cookie and redirecting to the clean index. The door is
+   * plain HTTP, so the cookie carries no `Secure` attribute.
+   * @private
+   */
+  issueCapability(socket, head) {
     if (!head.headers.host) {
       this.respond(socket, 400, 'Bad request\n');
       return;
     }
-    let token;
+    if (!this.session || typeof this.session.cookiePairFor !== 'function') {
+      this.logger.warn('tailcat-remote: the door capability session is unavailable');
+      this.respond(socket, 503, 'Service unavailable\n');
+      return;
+    }
+    let pair;
     try {
-      token = this.launchToken();
-    } catch (error) {
-      this.logger.warn(`tailcat-remote: could not read the launch token: ${errorMessage(error)}`);
+      pair = this.session.cookiePairFor(head.headers);
+    } catch {
+      // Never log the cookie or its error details: the value is the capability.
+      this.logger.warn('tailcat-remote: could not derive the capability cookie');
       this.respond(socket, 500, 'Internal error\n');
       return;
     }
-    const capture = {
-      status: 0,
-      headers: {},
-      body: Buffer.alloc(0),
-      writeHead(status, headers) {
-        this.status = status;
-        this.headers = headers && typeof headers === 'object' ? headers : {};
-      },
-      end(chunk) {
-        if (chunk !== undefined && chunk !== null) this.body = Buffer.from(chunk);
-      },
-    };
-    try {
-      const authenticated = this.ctx.connection.authorizeIndex(
-        { method: 'GET', url: `/?token=${encodeURIComponent(token)}`, headers: { host: head.headers.host } },
-        capture,
-      );
-      if (authenticated) {
-        this.respond(socket, 401, 'Unauthorized\n');
-        return;
-      }
-    } catch (error) {
-      this.logger.warn(`tailcat-remote: door cookie mint failed: ${errorMessage(error)}`);
-      this.respond(socket, 500, 'Internal error\n');
+    if (!pair) {
+      this.respond(socket, 400, 'Bad request\n');
       return;
     }
-    if (capture.status !== 303) {
-      this.respond(socket, 401, 'Unauthorized\n');
-      return;
-    }
-    const lines = [`HTTP/1.1 303 ${STATUS_TEXT[303]}`];
-    for (const [name, value] of Object.entries(capture.headers)) {
-      const lower = name.toLowerCase();
-      if (lower === 'content-length' || lower === 'connection') continue;
-      if (Array.isArray(value)) {
-        for (const item of value) lines.push(`${name}: ${item}`);
-      } else {
-        lines.push(`${name}: ${value}`);
-      }
-    }
-    lines.push('content-length: 0', 'connection: close');
+    const lines = [
+      `HTTP/1.1 303 ${STATUS_TEXT[303]}`,
+      `Set-Cookie: ${pair}; HttpOnly; Path=/; SameSite=Lax`,
+      'cache-control: no-store',
+      'location: ./',
+      'content-length: 0',
+      'connection: close',
+    ];
     socket.end(`${lines.join('\r\n')}\r\n\r\n`);
-  }
-
-  /** @private */
-  launchToken() {
-    this.cachedToken ??= new URL(this.ctx.connection.authenticatedUrl('http://door.invalid/')).searchParams.get('token');
-    if (!this.cachedToken) throw new Error('the Connection service did not publish a launch token');
-    return this.cachedToken;
   }
 
   /** @private */

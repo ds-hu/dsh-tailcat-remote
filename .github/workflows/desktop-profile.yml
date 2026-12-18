@@ -2,11 +2,14 @@ name: Desktop profile
 
 # The Electron-owned `desktop` profile cannot be booted by the public CLI
 # ("managed exclusively by the Electron application"), and no Electron runs on
-# a hosted runner. This workflow boots the same profile through the exported
-# `runProfile` entry the desktop carrier itself uses, with its exact arguments
-# (loopback, OS-assigned port, no browser handoff), then exercises the
-# remote-access path over the wire. The ubuntu job additionally drives a real
-# Chromium through the door and captures the panel screenshot.
+# a hosted runner. The real desktop target is the web bundles plus the private
+# `@deepseek-ai/dsh-desktop-host` bundle, and the desktop host installs
+# `DesktopAuthentication` after `runProfile`; neither is available here. This
+# workflow approximates that target with a web-derived profile named `desktop`,
+# booted through the exported `runProfile` entry with the desktop's loopback,
+# OS-assigned port, and no-open arguments, then exercises the remote-access path
+# over the wire. The ubuntu job additionally drives a real Chromium through the
+# door and captures the panel screenshot.
 #
 # Primary target: the Windows job proves the loopback-TCP door and the desktop
 # surface there, because the Windows desktop application is the shipped client.
@@ -58,7 +61,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24.22.3
           cache: npm
 
       - run: npm ci --no-audit --no-fund
@@ -85,11 +88,11 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: ${{ steps.npm-root.outputs.prefix }}
-          key: dsh-cli-${{ runner.os }}-${{ runner.arch }}-node22-0.2.2-rc.5
+          key: dsh-cli-${{ runner.os }}-${{ runner.arch }}-node24.22.3-0.3.0-rc.2
 
       - name: Install the Harness CLI and pnpm
         if: steps.harness-cache.outputs.cache-hit != 'true'
-        run: npm install -g --no-audit --no-fund pnpm@11 @deepseek-ai/dsh@0.2.2-rc.5
+        run: npm install -g --no-audit --no-fund pnpm@11 @deepseek-ai/dsh@0.3.0-rc.2
 
       # Only a successful install may seed the cache: a cancelled run used to
       # save whatever partial prefix it had, and the next job restored it.
@@ -98,7 +101,7 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: ${{ steps.npm-root.outputs.prefix }}
-          key: dsh-cli-${{ runner.os }}-${{ runner.arch }}-node22-0.2.2-rc.5
+          key: dsh-cli-${{ runner.os }}-${{ runner.arch }}-node24.22.3-0.3.0-rc.2
 
       - name: Resolve the installed Harness package and a throwaway home
         shell: bash

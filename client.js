@@ -26,7 +26,7 @@
   // older copy — the harness swaps a bundle in place on a rebuild, re-executing
   // this file without a document reload — must run this one, or the APIs added
   // since never arrive until a hard reload.
-  var REVISION = 2;
+  var REVISION = 3;
   var previous = scope.__cuplivoHarnessCompat;
   if (previous && previous.revision >= REVISION) return;
 
@@ -35,6 +35,7 @@
     'Promise.withResolvers',
     'Promise.try',
     'Array.prototype.toSorted',
+    'Array.prototype.toReversed',
     'URL.canParse',
     'URL.parse',
   ];
@@ -173,6 +174,20 @@
     return function toSorted(compareFn) {
       var copy = scope.Array.prototype.slice.call(this);
       copy.sort(compareFn);
+      return copy;
+    };
+  });
+  install('Array.prototype.toReversed', function () {
+    return function toReversed() {
+      if (this === null || this === undefined) {
+        throw new scope.TypeError('Array.prototype.toReversed called on null or undefined');
+      }
+      var source = scope.Object(this);
+      var length = source.length >>> 0;
+      var copy = new scope.Array(length);
+      for (var index = 0; index < length; index += 1) {
+        copy[index] = source[length - 1 - index];
+      }
       return copy;
     };
   });
