@@ -11,7 +11,7 @@ const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
 
 test('the Host entry exports the Loader identity and its service requirements', () => {
   assert.equal(plugin.name, 'dsh-tailcat-remote');
-  assert.deepEqual(plugin.inject, ['connection', 'webServer', 'subprocess']);
+  assert.deepEqual(plugin.inject, ['connection', 'connection.authentication', 'webServer', 'subprocess']);
   assert.equal(typeof plugin.apply, 'function');
   assert.equal(typeof plugin.Config, 'function');
 });
@@ -42,6 +42,8 @@ test('package.json points the bundle at that patch and ships every runtime file'
   assert.equal(manifest.dsh.client.platform, 'web');
   assert.equal(manifest.dependencies?.['@deepseek-ai/schemastery'], undefined);
   assert.equal(manifest.peerDependencies['@deepseek-ai/schemastery'].startsWith('^3.'), true);
+  assert.equal(manifest.engines.node, '^24.22.3 || >=26.13.1', 'Node matches the supported DSH versions');
+  assert.equal(manifest.engines.dsh, '^0.3.0-rc.2', 'the Host declares the DSH compatibility range');
 
   for (const file of ['index.js', 'client.js', 'src', 'locale', 'icon.png', 'cordis.patch.yml']) {
     assert.equal(manifest.files.includes(file), true, `${file} must be published`);
@@ -77,6 +79,7 @@ test('the Host builds on the published tailcat-webui core instead of a private c
 
   const src = fs.readdirSync(path.join(root, 'src')).sort();
   assert.deepEqual(src, [
+    'auth.js',
     'config.js',
     'control.js',
     'door.js',

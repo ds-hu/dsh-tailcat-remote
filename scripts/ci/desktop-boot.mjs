@@ -1,18 +1,21 @@
 /**
- * CI-only boot of the Electron-owned `desktop` profile without Electron.
+ * CI-only boot of a web-derived approximation of the Electron-owned `desktop`
+ * profile without Electron.
  *
  * The public `dsh` CLI refuses `--profile desktop` ("managed exclusively by the
- * Electron application"), so this script calls the same exported entries the
- * desktop carrier calls, in the same order:
+ * Electron application"), so this script calls the public entries the desktop
+ * carrier calls:
  *
  *   loadLayeredEnv('dsh')  →  loadProfileDirectory(...)  →  runProfile(...)
  *
- * with the desktop's exact profile name and arguments (loopback, OS-assigned
- * port, no browser handoff). Everything the remote-access plugin touches — the
- * profile name, the composed bundle tree, the Web listener — is therefore the
- * desktop one; only the native window, its IPC carriers, and the packaged
- * `dsh-app://` document are absent, and none of them participate in remote
- * access.
+ * with the desktop's loopback, OS-assigned port, and no-open arguments. The
+ * target desktop profile also carries the private
+ * `@deepseek-ai/dsh-desktop-host` bundle, and the desktop host installs
+ * `DesktopAuthentication` after `runProfile`; neither is available here. This
+ * profile is created from the web template under the `desktop` name, so the
+ * remote-access plugin sees a real `desktop` profile name and Web listener, but
+ * the boot is an approximation of the desktop target. The native window, its
+ * IPC carriers, and the packaged `dsh-app://` document are absent as well.
  *
  * The process stays alive until it receives SIGTERM/SIGINT, which `runProfile`
  * already routes through the profile's graceful shutdown.

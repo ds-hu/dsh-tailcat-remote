@@ -1,18 +1,22 @@
 /**
- * CI-only end-to-end check of the plugin on the Electron-owned `desktop` profile.
+ * CI-only end-to-end check of the plugin on a web-derived approximation of the
+ * Electron-owned `desktop` profile.
  *
- * The runner has no Electron, so the host is booted through the same exported
+ * The runner has no Electron, so the host is booted through the exported
  * `runProfile` entry the desktop carrier uses (see `desktop-boot.mjs`) with the
- * desktop's own arguments. The profile itself is a real Harness profile named
- * `desktop` under the throwaway `DSH_HOME`: it is prepared with public CLI
- * commands (the reserved name only blocks creation through the CLI) and holds
- * the same bundle tuple the desktop application initializes.
+ * desktop's own loopback, OS-port, and no-open arguments. The profile itself is
+ * a real Harness profile named `desktop` under the throwaway `DSH_HOME`,
+ * prepared with public CLI commands (the reserved name only blocks creation
+ * through the CLI). It approximates, rather than reproduces, the target
+ * desktop: that target also carries the private
+ * `@deepseek-ai/dsh-desktop-host` bundle and installs `DesktopAuthentication`
+ * after `runProfile`, neither of which is available here.
  *
  * The harness then proves, over the wire, that a remote browser can reach the
  * desktop Harness:
  *   - the panel API reports the desktop surface and the OS-assigned port
- *   - the door mints a browser session for a tailnet-style Host and refuses a
- *     foreign one
+ *   - the door issues its own per-Host capability cookie for a tailnet-style
+ *     Host and refuses a foreign one
  *   - the index and the plugin's own client bundle are served through the door
  *   - the Host shuts down again
  *
@@ -68,10 +72,11 @@ function run(command, args, options = {}) {
 }
 
 /**
- * Build the `desktop` profile from the shipped web template plus this checkout.
- * The Electron app initializes the reserved profile with exactly that bundle
- * tuple; a staging profile installed with public commands reproduces it, and
- * the directory is then renamed into place.
+ * Build an approximation of the `desktop` profile from the shipped web template
+ * plus this checkout. The target desktop adds the private
+ * `@deepseek-ai/dsh-desktop-host` bundle, which CI cannot install; a staging
+ * profile installed with public commands reproduces the web half, and the
+ * directory is then renamed into place.
  */
 function prepareProfile() {
   fs.rmSync(stagingDir, { recursive: true, force: true });
@@ -112,7 +117,11 @@ function prepareProfile() {
   return manifest;
 }
 
-/** Start the desktop host and resolve the authenticated URL it prints. */
+/**
+ * Start the desktop host and resolve the DSH token URL it prints. That token is
+ * only for the local direct checks below; the remote path goes through the door
+ * and its separately issued capability cookie, never this token.
+ */
 function startHost() {
   fs.writeFileSync(bootLog, '');
   const child = spawn(process.execPath, [path.join(repo, 'scripts', 'ci', 'desktop-boot.mjs')], {
@@ -163,7 +172,7 @@ function cookieHeader(setCookie) {
   return pairs.length > 0 ? pairs.join('; ') : null;
 }
 
-/** Fetch one panel API resource with an explicit browser session. */
+/** Fetch one panel API resource with an explicit DSH session cookie. */
 async function api(origin, pathname, cookie) {
   const response = await fetch(new URL(pathname, origin), {
     redirect: 'manual',
@@ -279,11 +288,11 @@ try {
   console.log(`[desktop] host listening on ${origin} (OS-assigned port)`);
 
   const bootstrap = await fetch(authenticated, { redirect: 'manual' });
-  assert.equal(bootstrap.status, 303, 'the printed URL must mint a browser session');
+  assert.equal(bootstrap.status, 303, 'the printed DSH token URL must complete the local login');
   const browserCookie = cookieHeader(
     bootstrap.headers.getSetCookie?.() ?? [bootstrap.headers.get('set-cookie')].filter(Boolean),
   );
-  assert.notEqual(browserCookie, null, 'the browser handoff must set a cookie');
+  assert.notEqual(browserCookie, null, 'the printed DSH token URL must set a DSH session cookie');
 
   const unauthenticated = await api(origin, '/api/tailcat-remote', null);
   assert.equal(unauthenticated.status, 401, 'the panel API must refuse an anonymous caller');
@@ -301,19 +310,24 @@ try {
   else assert.equal(state.json.config.autoStart, false, 'the job patch must keep the tunnel off');
   console.log('[desktop] panel API reports the desktop surface and the live door');
 
-  // A remote browser reaches the door as a tailnet peer: the door mints a
-  // session bound to the address the peer actually used.
+  // A remote browser reaches the door as a tailnet peer: the door issues its
+  // own capability cookie, scoped to the authority the peer actually used.
   const door = state.json.door;
   const peerHost = '127.0.0.1:18080';
   const minted = parseResponse(await doorRequest(door,
     `GET / HTTP/1.1\r\nHost: ${peerHost}\r\nAccept: text/html\r\nConnection: close\r\n\r\n`), 'door bootstrap');
   assert.equal(minted.status, 303, `the door must answer the bootstrap with 303, got ${String(minted.status)}`);
   const doorCookie = cookieHeader(minted.headers.get('set-cookie'));
-  assert.notEqual(doorCookie, null, 'the door must hand the remote browser a session cookie');
+  assert.notEqual(doorCookie, null, 'the door must hand the remote browser its capability cookie');
+  const doorCookieName = doorCookie.split('=')[0];
+  assert.ok(
+    doorCookieName.startsWith('dsh-tailcat-'),
+    `the door capability cookie name must start with dsh-tailcat-, got ${doorCookieName}`,
+  );
 
   const denied = parseResponse(await doorRequest(door,
     'GET / HTTP/1.1\r\nHost: evil.example\r\nAccept: text/html\r\nConnection: close\r\n\r\n'), 'door foreign host');
-  assert.equal(denied.headers.get('set-cookie'), undefined, 'a foreign Host must never receive a session');
+  assert.equal(denied.headers.get('set-cookie'), undefined, 'a foreign Host must never receive a capability cookie');
   assert.ok(denied.status === 403 || denied.status === 401, `a foreign Host must be refused, got ${String(denied.status)}`);
 
   const index = parseResponse(await doorRequest(door,
@@ -329,7 +343,7 @@ try {
   assert.equal(bundle.status, 200, `the door must serve the plugin client bundle, got ${String(bundle.status)}`);
   assert.match(bundle.body, /__ModuleLoader__\.load/);
   assert.match(bundle.body, /dsh-tailcat-remote/);
-  console.log(`[desktop] door served the Web GUI and ${pkg.name} to a remote session (${entry.url})`);
+  console.log(`[desktop] door served the Web GUI and ${pkg.name} to a remote browser (${entry.url})`);
 
   if (process.env.DSH_DESKTOP_UI === '1') {
     const remote = process.env.DSH_DESKTOP_REMOTE_URL ?? `http://127.0.0.1:${state.json.config.port}/`;

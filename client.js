@@ -26,7 +26,7 @@
   // older copy — the harness swaps a bundle in place on a rebuild, re-executing
   // this file without a document reload — must run this one, or the APIs added
   // since never arrive until a hard reload.
-  var REVISION = 2;
+  var REVISION = 3;
   var previous = scope.__cuplivoHarnessCompat;
   if (previous && previous.revision >= REVISION) return;
 
@@ -35,6 +35,7 @@
     'Promise.withResolvers',
     'Promise.try',
     'Array.prototype.toSorted',
+    'Array.prototype.toReversed',
     'URL.canParse',
     'URL.parse',
   ];
@@ -173,6 +174,20 @@
     return function toSorted(compareFn) {
       var copy = scope.Array.prototype.slice.call(this);
       copy.sort(compareFn);
+      return copy;
+    };
+  });
+  install('Array.prototype.toReversed', function () {
+    return function toReversed() {
+      if (this === null || this === undefined) {
+        throw new scope.TypeError('Array.prototype.toReversed called on null or undefined');
+      }
+      var source = scope.Object(this);
+      var length = source.length >>> 0;
+      var copy = new scope.Array(length);
+      for (var index = 0; index < length; index += 1) {
+        copy[index] = source[length - 1 - index];
+      }
       return copy;
     };
   });
@@ -1425,7 +1440,7 @@ window.__ModuleLoader__.load({
       cancel: '取消',
       rotateHint: '会重新生成 tailcat 密钥并重启隧道；旧地址立即失效。',
       rotateEphemeralHint: '临时地址每次启动都会变，不需要手动更换；想固定区域请先切到稳定地址。',
-      rotateCaveat: '更换地址不会让已经打开 Harness 的浏览器退出登录；这些会话到期后才失效。',
+      rotateCaveat: '更换地址不会重置门卫能力，已经通过验证的浏览器仍持有它，直到 Host 或插件重载。DSH 设备管理看不到这些浏览器，本插件也不提供逐个退出。',
       busyStart: '正在启动…',
       busyStop: '正在停止…',
       busyRestart: '正在重启…',
@@ -1731,7 +1746,7 @@ window.__ModuleLoader__.load({
       cancel: 'Cancel',
       rotateHint: 'Generates a new tailcat key and restarts the tunnel; the old address stops working immediately.',
       rotateEphemeralHint: 'An ephemeral address changes on every start; switch to a stable address to pin a region.',
-      rotateCaveat: 'Changing the address does not sign out browsers that already opened the Harness; those sessions end when they expire.',
+      rotateCaveat: 'Rotating the address does not reset the door capability; browsers that already hold it keep it until the Host or plugin reloads. DSH device management does not see these browsers, and there is no per-browser sign-out.',
       busyStart: 'Starting…',
       busyStop: 'Stopping…',
       busyRestart: 'Restarting…',

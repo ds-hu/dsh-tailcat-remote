@@ -1,7 +1,7 @@
 /**
  * Minimal HTTP/1.x request-head parsing for the raw door path. Node's HTTP
  * parser is not involved there: the door forwards bytes, but it must read the
- * request line and headers to decide whether to mint a browser session.
+ * request line and headers to decide whether to issue its capability cookie.
  */
 
 /**
@@ -61,10 +61,11 @@ export function parseRequestHead(buffer) {
 }
 
 /**
- * Whether a request is the one moment that may exchange the address for a
- * browser session: a top-level GET of `/` without a token parameter.
+ * Whether a request is the one moment that may exchange the tailcat address for
+ * this plugin's capability cookie: a top-level GET of `/` without a DSH token
+ * parameter.
  * @param {ReturnType<typeof parseRequestHead>} head - parsed request.
- * @returns {boolean} true when the door should consider minting a cookie.
+ * @returns {boolean} true when the door should consider issuing its capability cookie.
  */
 export function isBootstrapRequest(head) {
   return head !== null && head.method === 'GET' && head.path === '/' && !head.tokenPresent;
