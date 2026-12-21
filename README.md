@@ -74,7 +74,7 @@ dsh plugin --profile web add @ds-hu/dsh-tailcat-remote
 
      ```json
      {
-       "dependencies": { "@ds-hu/dsh-tailcat-remote": "^0.6.0" },
+       "dependencies": { "@ds-hu/dsh-tailcat-remote": "^0.7.0" },
        "dsh": {
          "profile": {
            "bundles": [

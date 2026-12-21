@@ -74,7 +74,7 @@ The desktop application runs a profile named `desktop` (`$DSH_HOME/profiles/desk
 
      ```json
      {
-       "dependencies": { "@ds-hu/dsh-tailcat-remote": "^0.6.0" },
+       "dependencies": { "@ds-hu/dsh-tailcat-remote": "^0.7.0" },
        "dsh": {
          "profile": {
            "bundles": [
