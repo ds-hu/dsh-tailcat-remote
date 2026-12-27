@@ -12,7 +12,7 @@
 
 插件只做服务端：一个 Host 插件和一个面板页（总览、设置、诊断）。客户端仍然使用推荐的 Easy DSH，或 tailcat 自己的 `forward` 命令，本插件不包含客户端程序。
 
-运行环境下限写在 `package.json` 的 `engines`：DSH `^0.3.0-rc.2`，Node `^24.22.3 || >=26.13.1`。
+运行环境下限写在 `package.json` 的 `engines`：DSH `^0.4.0-rc.1`，Node `^24.22.3 || >=26.13.1`。0.8.0 已在 `0.4.0-rc.1` 上实测；注入键使用 0.4 的 `connection:authentication`，属性访问仍是 `ctx.connection.authentication`。
 
 ## 为什么是这两层
 
@@ -30,7 +30,7 @@ tailcat-webui（npm 依赖，与 DSH 无关）
 ```
 
 - **Door 是本包自己的**。它是唯一能被 tailcat 访问的本地端点，默认是 `$DSH_HOME/tailcat-remote.sock`，权限 0600；`tailcat serve` 把虚拟端口 13080 映射到它。它不直接信任远程请求：bootstrap 时把 `GET /` 交给 DSH 的 `connection.admit()`，由它询问已注册的认证 provider；非 bootstrap 请求在解析完请求头后原样转发。把 door 留在插件里，是因为它依赖 DSH 的 `webServer`、`connection`/认证 provider 和 Host 生命周期；独立包不认识这些概念。
-- **CapabilitySession**（`src/auth.js`）在 Host 启动时生成一份每 Host 唯一的随机能力，注册 `connection.authentication` provider，并创建一个由该 provider 复用的 owner Peer；插件卸载时撤回 provider 并释放 Peer。远程浏览器因此使用门卫能力，而不是 DSH 的浏览器会话；DSH 自己的 provider 仍照常工作。
+- **CapabilitySession**（`src/auth.js`）在 Host 启动时生成一份每 Host 唯一的随机能力，通过注入的 `connection:authentication` 注册 provider（属性访问 `ctx.connection.authentication`），并创建一个由该 provider 复用的 owner Peer；插件卸载时撤回 provider 并释放 Peer。远程浏览器因此使用门卫能力，而不是 DSH 的浏览器会话；DSH 自己的 provider 仍照常工作。
 - **tailcat 本身归 `tailcat-webui` 核心**。supervisor、安装器、白名单、设置、配对命令、QR 矩阵、状态快照都在这个 npm 依赖里，和独立命令行界面用的是同一份代码。本包不再保存一份私有实现，避免两份“看起来一样”的 tailcat 逻辑各自漂移。
 - **RemoteAccess 是接线层**。`index.js` 创建 CapabilitySession 并交给它，它再把能力 session 传给 Door；它把 door 的目标、`door.start` 的 ready 钩子、DSH Web 端口防绕过校验、运行环境（`surface`）和侧栏偏好交给核心，再把核心快照包成面板一直使用的契约。串行化队列也在核心里，页面连续点击不会产生两个 tailcat 进程。
 

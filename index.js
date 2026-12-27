@@ -8,7 +8,7 @@ import { RemoteAccess } from './src/remote.js';
 export const name = 'dsh-tailcat-remote';
 
 /** Host services the plugin requires before it can activate. */
-export const inject = ['connection', 'connection.authentication', 'webServer', 'subprocess'];
+export const inject = ['connection', 'connection:authentication', 'webServer', 'subprocess'];
 
 export { Config };
 

@@ -53,7 +53,9 @@ Remote Access folds that into one plugin. The Host supervises a `tailcat` proces
 
 ## Install
 
-Requires **DSH 0.3.0-rc.2 or a newer 0.3.x** and **Node 24.22.3+ (24.x) or 26.13.1+** (see `engines` in `package.json`).
+Requires **DSH 0.4.0-rc.1 or a newer 0.4.x** and **Node 24.22.3+ (24.x) or 26.13.1+** (see `engines` in `package.json`).
+
+0.8.0 no longer supports DSH 0.3.x; Hosts still on 0.3.x should stay on 0.7.0.
 
 Add the plugin to the web profile:
 
@@ -74,7 +76,7 @@ The desktop application runs a profile named `desktop` (`$DSH_HOME/profiles/desk
 
      ```json
      {
-       "dependencies": { "@ds-hu/dsh-tailcat-remote": "^0.7.0" },
+       "dependencies": { "@ds-hu/dsh-tailcat-remote": "^0.8.0" },
        "dsh": {
          "profile": {
            "bundles": [

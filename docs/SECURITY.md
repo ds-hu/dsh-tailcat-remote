@@ -100,7 +100,7 @@ tailcat genkey --client --key=client-default
 - **Host 的暴露面不变。** 桌面 Host 只监听 `127.0.0.1` 上由系统分配的随机端口；door 仍是 Unix socket（Linux/macOS）或仅绑定 `127.0.0.1` 的 TCP（Windows）。随机端口不会暴露给 tailcat 或局域网，它只在 Host 内部被 door 读取。
 - **默认长期在线。** 桌面应用通常常驻系统托盘，关闭窗口不结束 Host，隧道因此默认一直可用。要撤销这条访问路径，从托盘退出应用，或在面板停止隧道。
 - **远程浏览器不是 DSH 会话。** 远程浏览器经 door 拿到的是本插件的门卫能力 cookie，绑定到远程实际使用的 authority（`127.0.0.1:18080`）；它不是 DSH 的普通浏览器会话 cookie。桌面窗口和远程浏览器共享同一个 Host 和同一个 agent 会话；所有远程浏览器再共享同一个门卫能力和 owner Peer。DSH 的设备/登录管理不会列出这些浏览器，也无法单独注销它们——这不是多用户隔离，只把地址给信任的人。
-- **桌面宿主额外安装的认证组件。** 目标桌面 profile 在 Web bundle 之外还包含私有的 `@deepseek-ai/dsh-desktop-host`，并在 `runProfile` 之后安装 `DesktopAuthentication`。本插件的 provider 通过公开的 `connection.authentication` 注册，不依赖也不修改这些私有组件；桌面 CI 用 web 派生 profile 近似，无法复现它们。
+- **桌面宿主额外安装的认证组件。** 目标桌面 profile 在 Web bundle 之外还包含私有的 `@deepseek-ai/dsh-desktop-host`，并在 `runProfile` 之后安装 `DesktopAuthentication`。本插件的 provider 通过公开的 `connection:authentication` 注入注册（属性访问 `ctx.connection.authentication`），不依赖也不修改这些私有组件；桌面 CI 用 web 派生 profile 近似，无法复现它们。
 - **桌面独有能力不会被远程放大。** Browser 侧边栏标签、原生文件对话框、平台账号登录等能力只在 Electron 窗口内存在；远程浏览器只能看到普通 Web 界面。
 - **升级会短暂断开。** 桌面应用升级会重启 Host，隧道随之重建；保存的 tailcat 密钥和地址不变，但重连前远程页面不可用。
 

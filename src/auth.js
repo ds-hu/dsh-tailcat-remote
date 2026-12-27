@@ -94,7 +94,8 @@ function singleCookieValue(header, name) {
  * Create the door's per-activation capability session: one random secret, one
  * shared owner Peer, and one authentication provider. The secret stays in this
  * closure, never in a log, snapshot, or URL.
- * @param {object} ctx - Host plugin context with `connection` and `connection.authentication`.
+ * @param {object} ctx - Host plugin context with `connection` and `connection:authentication`
+ *   (the `ctx.connection.authentication` property).
  * @returns {{ authenticate: (request: object) => object | undefined, cookieNameFor: (headers: object) => string | undefined, cookiePairFor: (headers: object) => string | undefined, dispose: () => Promise<void> }} session.
  */
 export function createCapabilitySession(ctx) {

@@ -27,7 +27,7 @@
 | 额外端口映射 | tailcat `serve` 的 `virtual:target` | 校验、去重，保留 door 端口 |
 | 自定义中继 | tailcat 的 DERP map 环境变量 | 保存 URL，重启时交给 tailcat |
 | DSH Web 端口 | DSH `ctx.webServer.port` | 每次请求现取，作为 door 的上游 |
-| 首次访问自动进入 | DSH `Connection` 的 `admit` + `connection.authentication` provider | 门卫签发 per-Host 能力 cookie；provider 验证后返回共享 owner Peer；不是 DSH 登录/设备会话 |
+| 首次访问自动进入 | DSH `Connection` 的 `admit` + `connection:authentication` provider（属性 `ctx.connection.authentication`） | 门卫签发 per-Host 能力 cookie；provider 验证后返回共享 owner Peer；不是 DSH 登录/设备会话 |
 | 二维码 | 地址字符串 | 本地画二维码，纯展示，不联网、不上传 |
 | 受管安装 | tailcat 官方 release 资产 / Homebrew | 只在用户点击后下载、校验、解压 |
 
@@ -68,9 +68,9 @@
 
 ### 4. 通过门卫能力进入，而不是 DSH 登录
 
-不是把 DSH 的鉴权关掉，而是**让远程浏览器不用走 DSH 登录页**：door 在无 token 的 `GET /` 上调用 `connection.admit()`；没有有效凭据时，门卫签发自己的 per-Host 能力 cookie。本插件注册的 `connection.authentication` provider 验证这个 cookie，成功后返回共享的 owner Peer；authority 绑定客户端看到的 `127.0.0.1:18080`。
+不是把 DSH 的鉴权关掉，而是**让远程浏览器不用走 DSH 登录页**：door 在无 token 的 `GET /` 上调用 `connection.admit()`；没有有效凭据时，门卫签发自己的 per-Host 能力 cookie。本插件注册的 `connection:authentication` provider 验证这个 cookie，成功后返回共享的 owner Peer；authority 绑定客户端看到的 `127.0.0.1:18080`。
 
-- **为什么留：** 这正是“有地址就能访问、不用输入 token”的产品目标；DSH 0.3.0-rc.2 没有公开的“替远端 authority 铸造 DSH Token cookie”的 API，`connection.authentication` + `admit` 是公开扩展点。
+- **为什么留：** 这正是“有地址就能访问、不用输入 token”的产品目标；DSH 0.4 没有公开的“替远端 authority 铸造 DSH Token cookie”的 API，`connection:authentication` + `admit` 是公开扩展点。
 - **边界：** 远程浏览器不是低权限访客：能力验证成功后返回共享 owner Peer，在该 authority 下拥有 owner 权限；插件不提供多用户、不保存 per-browser 会话、不提供逐浏览器退出；DSH 自己的本机 Token 登录仍然存在。
 - **风险：** 地址泄露等于访问权泄露。所有同一远程 authority 的浏览器共享一个能力和一个 owner Peer；DSH 设备/会话管理不列出也无法撤销它们。真正的撤销在 tailnet 层（移除客户端公钥、收紧白名单、停止隧道/停用插件）；轮换地址不会轮换能力，能力在 Host/插件重载时更换。
 

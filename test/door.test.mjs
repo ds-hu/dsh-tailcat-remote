@@ -169,7 +169,7 @@ test('the cookie the door issues is accepted by its provider for the same Host',
   };
   const ctx = makeHostContext(
     { connection, webServer: { protocol: 'http:', port: 3080, host: '127.0.0.1' } },
-    ['connection', 'connection.authentication', 'webServer'],
+    ['connection', 'connection:authentication', 'webServer'],
   );
   const session = createCapabilitySession(ctx);
   const splices = [];

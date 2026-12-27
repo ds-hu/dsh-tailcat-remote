@@ -1,6 +1,6 @@
 // A minimal Host-side Cordis stand-in for unit tests. It enforces the inject
 // guard at the two seams this plugin reads: a top-level service must be
-// declared, and `connection.authentication` must be declared separately.
+// declared, and `connection:authentication` must be declared separately.
 
 /**
  * @param {Record<string, object>} services - service instances by name.
@@ -16,9 +16,9 @@ export function makeHostContext(services, injected = Object.keys(services)) {
             get(target, property, receiver) {
               if (
                 property === 'authentication' &&
-                !injected.includes('connection.authentication')
+                !injected.includes('connection:authentication')
               ) {
-                throw new Error('cannot get property "connection.authentication" without inject');
+                throw new Error('cannot get property "connection.authentication" without inject "connection:authentication"');
               }
               return Reflect.get(target, property, receiver);
             },

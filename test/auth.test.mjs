@@ -70,7 +70,7 @@ function setup(options) {
   const fake = makeConnection(options);
   const ctx = makeHostContext(
     { connection: fake.connection },
-    ['connection', 'connection.authentication'],
+    ['connection', 'connection:authentication'],
   );
   const session = createCapabilitySession(ctx);
   const host = '127.0.0.1:3080';
@@ -208,7 +208,7 @@ test('releases the Peer when provider registration fails', async () => {
   const fake = makeConnection({ failRegistration: true });
   const ctx = makeHostContext(
     { connection: fake.connection },
-    ['connection', 'connection.authentication'],
+    ['connection', 'connection:authentication'],
   );
 
   assert.throws(() => createCapabilitySession(ctx), /registry is disposed/);
