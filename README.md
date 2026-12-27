@@ -53,7 +53,9 @@ DeepSeek Harness 默认只在本机监听。想从笔记本、手机或另一台
 
 ## 安装
 
-需要 **DSH 0.3.0-rc.2 或更新的 0.3.x** 和 **Node 24.22.3+（24.x）或 26.13.1+**（见 `package.json` 的 `engines`）。
+需要 **DSH 0.4.0-rc.1 或更新的 0.4.x** 和 **Node 24.22.3+（24.x）或 26.13.1+**（见 `package.json` 的 `engines`）。
+
+0.8.0 起不再支持 DSH 0.3.x；仍在 0.3.x 上的 Host 请继续使用 0.7.0。
 
 把插件装进 web profile：
 
@@ -74,7 +76,7 @@ dsh plugin --profile web add @ds-hu/dsh-tailcat-remote
 
      ```json
      {
-       "dependencies": { "@ds-hu/dsh-tailcat-remote": "^0.7.0" },
+       "dependencies": { "@ds-hu/dsh-tailcat-remote": "^0.8.0" },
        "dsh": {
          "profile": {
            "bundles": [

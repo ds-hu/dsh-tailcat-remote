@@ -20,7 +20,7 @@ jobs:
           cache: npm
 
       - run: npm ci --no-audit --no-fund
-      - run: npm install -g pnpm@11 @deepseek-ai/dsh@0.3.0-rc.2
+      - run: npm install -g pnpm@11 @deepseek-ai/dsh@0.4.0-rc.1
 
       - name: Put a deterministic tailcat stub on PATH
         run: |
