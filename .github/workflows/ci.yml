@@ -13,7 +13,10 @@ jobs:
   check:
     name: Node ${{ matrix.node }} on ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    # Hosted macOS runners can queue for longer than the test itself, and the
+    # job timeout includes that wait. Keep the budget for acquisition and bound
+    # the actual check at the step below.
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -27,4 +30,5 @@ jobs:
           cache: npm
       - run: npm ci --no-audit --no-fund
       - run: npm run check
+        timeout-minutes: 10
       - run: npm pack --dry-run
